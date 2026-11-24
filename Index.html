@@ -1,0 +1,66 @@
+<!-- Index.html -->
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <title>ULL Control System</title>
+  <!-- Force Mobile Viewport -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+
+<body>
+
+  <div id="app-container">
+    <div id="sidebar-overlay"></div>
+    <div id="sidebar-container"></div>
+
+    <div id="main-content">
+      <div id="page-header"></div>
+      <div id="page-content">
+        <!-- Content Injected via Router -->
+        <div style="display:flex; justify-content:center; align-items:center; height:100%;">
+          <div class="spinner"></div>
+        </div>
+      </div>
+      <div id="footer-container"></div>
+    </div>
+  </div>
+
+  <?!= include('Components'); ?>
+  <?!= include('CommonJS'); ?>
+
+  <!-- Pages injected -->
+  <div style="display: none;">
+    <?!= include('AdminLogin'); ?>
+    <?!= include('OperatorLogin'); ?>
+    <?!= include('MonitoringLogin'); ?>
+
+    <?!= include('DashboardAdmin'); ?>
+    <?!= include('WORegistration'); ?>
+    <?!= include('DashboardOperator'); ?>
+    <?!= include('DashboardMonitoring'); ?>
+
+    <?!= include('ULLControl'); ?>
+    <?!= include('ProductionStatus'); ?>
+    <?!= include('ControlInput'); ?>
+
+    <?!= include('HourlyHistory'); ?>
+    <?!= include('DailyHistory'); ?>
+    <?!= include('WOProgressHistory'); ?>
+  </div>
+
+  <script>
+    // Menyimpan parameter URL dari Code.gs ke frontend
+    window.INITIAL_PAGE_QUERY = <?= JSON.stringify(initialPage) ?>;
+
+    document.addEventListener('DOMContentLoaded', () => {
+       Footer.render();
+       App.init();
+    });
+  </script>
+</body>
+
+</html>

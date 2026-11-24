@@ -1,0 +1,121 @@
+<!-- ProductionStatus.html -->
+<div id="production-status-container"></div>
+
+<script>
+  App.registerPage('production-status', 
+    async () => {
+      return `<div id="ps-content"></div>`;
+    },
+    async () => {
+      await renderProductionStatus();
+    }
+  );
+
+  App.pages['production-status'].onDataSync = function(data) {
+     if (document.getElementById('ps-content')) {
+        renderProductionStatus(data);
+     }
+  };
+
+  async function renderProductionStatus(preloadedData) {
+    const container = document.getElementById('ps-content');
+    if (!container) return;
+
+    let data = preloadedData;
+    if (!data) {
+       try {
+         const res = await App.api('getOperatorDashboard');
+         data = res.data;
+         App.state.currentDashboardData = data;
+       } catch (e) {
+         return; 
+       }
+    }
+
+    let html = Helpers.renderHeader('Production Status', 'Ubah status produksi');
+
+    if (!data.production || data.production.Status !== 'RUNNING') {
+       html += Helpers.renderNotInProductionState();
+       container.innerHTML = html;
+       return;
+    }
+    
+    html += Helpers.renderRunningLine(data.production);
+    
+    html += `
+      <div class="card mt-4" style="border-top: 4px solid var(--navy);">
+        <h2 style="font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 24px;">Pilih Status Produksi</h2>
+        
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <button class="btn btn-orange" style="padding: 16px;" onclick="changeStatus('CHANGE_MODEL')">
+            <div class="text-left w-full">
+              <div class="font-bold text-lg">CHANGE MODEL</div>
+              <div class="text-xs" style="color: rgba(255,255,255,0.8);">Ganti model produksi (Produksi saat ini akan dihentikan)</div>
+            </div>
+          </button>
+          
+          <button class="btn btn-secondary" style="padding: 16px;" onclick="changeStatus('END_SHIFT')">
+            <div class="text-left w-full">
+              <div class="font-bold text-lg text-navy">END SHIFT</div>
+              <div class="text-xs text-gray-600">Akhiri shift kerja saat ini</div>
+            </div>
+          </button>
+          
+          <button class="btn btn-red" style="padding: 16px;" onclick="changeStatus('COMPLETE_WO')">
+            <div class="text-left w-full">
+              <div class="font-bold text-lg">COMPLETE WO</div>
+              <div class="text-xs" style="color: rgba(255,255,255,0.8);">Selesaikan Work Order ini secara keseluruhan</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+  }
+
+  function changeStatus(action) {
+    let endpoint = '';
+    let title = '';
+    let message = '';
+    
+    if (action === 'END_SHIFT') {
+      endpoint = 'endShift';
+      title = 'End Shift';
+      message = 'Yakin akan mengakhiri shift produksi ini?';
+    } else if (action === 'CHANGE_MODEL') {
+      endpoint = 'changeModel';
+      title = 'Change Model';
+      message = 'Yakin akan melakukan Change Model? Produksi saat ini akan dihentikan.';
+    } else if (action === 'COMPLETE_WO') {
+      endpoint = 'completeWO';
+      title = 'Complete WO';
+      message = 'Yakin menyelesaikan WO ini?';
+    }
+
+    Modal.show({
+      title: title,
+      message: message,
+      onConfirm: async () => {
+        try {
+          const reqId = App.generateRequestId();
+          await App.api(endpoint, reqId);
+          Toast.show('Status produksi berhasil diubah', 'success');
+
+          // Immediately render "Not In Production" card — don't wait for DataSync
+          const container = document.getElementById('ps-content');
+          if (container) {
+            let html = Helpers.renderHeader('Production Status', 'Ubah status produksi');
+            html += Helpers.renderNotInProductionState();
+            container.innerHTML = html;
+          }
+
+          // Also trigger DataSync to propagate version change to other pages
+          DataSync.poll();
+        } catch (e) {
+          Toast.show(e.message || 'Gagal mengubah status produksi', 'error');
+        }
+      }
+    });
+  }
+</script>

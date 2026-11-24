@@ -1,0 +1,420 @@
+<!-- CommonJS.html -->
+<script>
+  /**
+     * App Core Object
+     * Manages state, routing, and API communication.
+     */
+    const App = {
+        state: {
+            token: sessionStorage.getItem('ull_token') || null,
+            user: JSON.parse(sessionStorage.getItem('ull_user') || 'null'),
+            dataVersion: -1,
+            pollingInterval: null,
+            isPolling: false,
+            currentDashboardData: null,
+            isDataLoading: false
+        },
+
+        pages: {}, // Registered pages
+
+        registerPage(id, renderFunc, mountFunc, unmountFunc) {
+            this.pages[id] = { render: renderFunc, mount: mountFunc, unmount: unmountFunc };
+        },
+
+        async init() {
+            if (this.state.token && this.state.user) {
+                // Determine home page based on role
+                let homePage = 'dashboard-operator';
+                if (this.state.user.role === 'ADMIN') homePage = 'dashboard-admin';
+                else if (this.state.user.role === 'MONITORING') homePage = 'dashboard-monitoring';
+                
+                await this.navigate(homePage);
+                DataSync.start();
+            } else {
+                // Route based on URL query parameter
+                let query = window.INITIAL_PAGE_QUERY || '';
+                
+                // Coba ambil parameter secara dinamis langsung dari URL browser dengan mekanisme RETRY
+                // untuk mengatasi Race Condition / Cache Iframe dari Google Apps Script.
+                try {
+                    const dynamicQuery = await new Promise(resolve => {
+                        if (typeof google !== 'undefined' && google.script && google.script.url) {
+                            let attempts = 0;
+                            const maxAttempts = 10; // Coba hingga 10 kali (2 detik)
+                            
+                            const checkLocation = () => {
+                                google.script.url.getLocation(function(location) {
+                                    let val = location.parameter && location.parameter.page ? location.parameter.page : '';
+                                    if (Array.isArray(val)) val = val[0];
+                                    
+                                    if (val) {
+                                        resolve(val); // Ditemukan
+                                    } else {
+                                        attempts++;
+                                        if (attempts < maxAttempts) {
+                                            setTimeout(checkLocation, 200); // Retry
+                                        } else {
+                                            resolve(''); // Nyerah setelah 2 detik
+                                        }
+                                    }
+                                });
+                            };
+                            checkLocation();
+                        } else {
+                            resolve('');
+                        }
+                    });
+                    if (dynamicQuery) query = dynamicQuery;
+                } catch(e) {
+                    console.log('Failed to get dynamic location', e);
+                }
+
+                // PASTIKAN query dikonversi ke String murni (mencegah error dari tipe Array bawaan GAS) 
+                // dan hilangkan spasi tidak terlihat (trim).
+                query = String(query || '').trim().toLowerCase();
+
+                if (query === 'admin-login' || query === 'login-admin') {
+                    this.navigate('admin-login');
+                } else if (query === 'operator-login' || query === 'login-operator') {
+                    this.navigate('operator-login');
+                } else {
+                    // Default /exec is monitoring login
+                    this.navigate('monitoring-login');
+                }
+            }
+        },
+
+        async navigate(pageId) {
+            Sidebar.close();
+
+            // Handle unmount of current page if needed
+            if (this.state.activePage && this.pages[this.state.activePage] && this.pages[this.state.activePage].unmount) {
+                this.pages[this.state.activePage].unmount();
+            }
+
+            this.state.activePage = pageId;
+
+            const pageContentEl = document.getElementById('page-content');
+            const pageHeaderEl = document.getElementById('page-header');
+            if (pageHeaderEl) pageHeaderEl.innerHTML = ''; // Always clear previous page header
+            
+            // If it's a login page, hide sidebar layout
+            if (pageId.includes('login')) {
+                document.getElementById('sidebar-container').innerHTML = '';
+                document.getElementById('sidebar-overlay').classList.remove('show');
+            } else if (this.state.user) {
+                Sidebar.render(this.state.user.role, pageId);
+            }
+
+            if (this.pages[pageId]) {
+                pageContentEl.innerHTML = await this.pages[pageId].render();
+                if (this.pages[pageId].mount) {
+                    await this.pages[pageId].mount();
+                }
+            } else {
+                pageContentEl.innerHTML = `<div class="card"><div class="text-center font-bold text-lg p-4">Halaman tidak ditemukan.</div></div>`;
+            }
+        },
+
+        async callServer(functionName, ...args) {
+            return new Promise((resolve, reject) => {
+                if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(functionName)) {
+                    reject(new Error('Nama fungsi server tidak valid.'));
+                    return;
+                }
+
+                const runner = google.script.run
+                    .withSuccessHandler(res => {
+                        if (res && res.version) {
+                            DataSync.updateVersionLocally(res.version);
+                        }
+                        resolve(res);
+                    })
+                    .withFailureHandler(err => {
+                        const message = err && err.message ? err.message : String(err || 'Terjadi kesalahan pada server.');
+                        reject(new Error('Server ' + functionName + ': ' + message));
+                    });
+
+                const serverFunction = runner[functionName];
+                if (typeof serverFunction !== 'function') {
+                    reject(new Error('Fungsi server "' + functionName + '" tidak tersedia.'));
+                    return;
+                }
+
+                serverFunction.apply(runner, args);
+            });
+        },
+
+        async api(functionName, args_or_silent, ...rest) {
+            // Support optional { silent: true } as last argument to suppress AlertModal
+            let silent = false;
+            let args = [];
+            if (args_or_silent !== null && typeof args_or_silent === 'object' && args_or_silent.__silent === true) {
+                silent = true;
+                args = rest;
+            } else if (args_or_silent !== undefined) {
+                args = [args_or_silent, ...rest];
+            }
+
+            Loading.show();
+            try {
+                // Inject token as first argument for authenticated routes
+                let finalArgs = args;
+                // Exclude login from automatic token injection
+                if (functionName !== 'doLogin') {
+                   finalArgs = [this.state.token, ...args];
+                }
+                const res = await this.callServer(functionName, ...finalArgs);
+                Loading.hide();
+                return res;
+            } catch (err) {
+                Loading.hide();
+                const message = err && err.message ? String(err.message) : String(err || 'Terjadi kesalahan sistem.');
+                if (message.includes('Sesi telah berakhir') || message.includes('Unauthenticated')) {
+                    this.forceLogout(message);
+                } else if (!silent) {
+                    AlertModal.show({
+                        type: 'error',
+                        title: 'Error',
+                        message: message
+                    });
+                }
+                throw err;
+            }
+        },
+
+        // Helper to build a silent API call
+        apiSilent(functionName, ...args) {
+            return this.api(functionName, { __silent: true }, ...args);
+        },
+
+        setSession(userObj) {
+            this.state.token = userObj.token;
+            this.state.user = {
+                userId: userObj.userId,
+                userName: userObj.userName,
+                role: userObj.role
+            };
+            sessionStorage.setItem('ull_token', this.state.token);
+            sessionStorage.setItem('ull_user', JSON.stringify(this.state.user));
+            
+        },
+
+        async logout() {
+            try {
+                await this.callServer('doLogout', this.state.token);
+            } catch (e) {
+                console.error('Logout error', e);
+            }
+            this.forceLogout('Anda telah berhasil logout.');
+        },
+
+        forceLogout(msg) {
+            DataSync.stop();
+            this.state.token = null;
+            this.state.user = null;
+            sessionStorage.removeItem('ull_token');
+            sessionStorage.removeItem('ull_user');
+            
+            AlertModal.show({
+                type: 'info',
+                title: 'Info',
+                message: msg,
+                onOk: () => {
+                    this.navigate('operator-login');
+                }
+            });
+        },
+
+        generateRequestId() {
+            return Date.now().toString() + Math.random().toString(36).substring(2, 7);
+        }
+    };
+
+    /**
+     * Utilities
+     */
+    const Utils = {
+        formatDateForDisplay(dateString) {
+            if (!dateString) return '-';
+            try { 
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return '-';
+                return date.toLocaleDateString('id-ID'); 
+            } catch(e) { return '-'; }
+        }
+    };
+
+    /**
+     * DataSync Object
+     * Handles near realtime lightweight polling with Dynamic Interval for Quota saving
+     */
+    const DataSync = {
+        baseIntervalMs: 5000,
+        idleIntervalMs: 15000, // Slow down to 15s if idle
+        idleTimeoutMs: 60000,  // 1 minute of no interaction = idle
+        
+        isIdle: false,
+        idleTimer: null,
+        
+        start() {
+            if (App.state.isPolling) return;
+            App.state.isPolling = true;
+            this.setupIdleDetection();
+            this.poll();
+            this.scheduleNextPoll(this.baseIntervalMs);
+        },
+        
+        stop() {
+            App.state.isPolling = false;
+            if (App.state.pollingInterval) {
+                clearTimeout(App.state.pollingInterval);
+                App.state.pollingInterval = null;
+            }
+            if (this.idleTimer) clearTimeout(this.idleTimer);
+            this.removeIdleDetection();
+        },
+        
+        scheduleNextPoll(interval) {
+            if (!App.state.isPolling) return;
+            if (App.state.pollingInterval) clearTimeout(App.state.pollingInterval);
+            
+            App.state.pollingInterval = setTimeout(() => {
+                this.poll().finally(() => {
+                    this.scheduleNextPoll(this.isIdle ? this.idleIntervalMs : this.baseIntervalMs);
+                });
+            }, interval);
+        },
+
+        setupIdleDetection() {
+            this.resetIdleState = this.resetIdleState.bind(this);
+            ['touchstart', 'mousemove', 'keydown', 'scroll', 'click'].forEach(evt => {
+                window.addEventListener(evt, this.resetIdleState, { passive: true });
+            });
+            this.resetIdleState();
+        },
+
+        removeIdleDetection() {
+            ['touchstart', 'mousemove', 'keydown', 'scroll', 'click'].forEach(evt => {
+                window.removeEventListener(evt, this.resetIdleState);
+            });
+        },
+
+        resetIdleState() {
+            if (this.isIdle) {
+                this.isIdle = false;
+                // If we were idle, immediately poll and switch back to fast interval
+                this.poll().finally(() => {
+                    this.scheduleNextPoll(this.baseIntervalMs);
+                });
+            }
+            
+            if (this.idleTimer) clearTimeout(this.idleTimer);
+            this.idleTimer = setTimeout(() => {
+                this.isIdle = true;
+                console.log('System idle, switching to slow sync');
+            }, this.idleTimeoutMs);
+        },
+
+        async poll() {
+            if (!App.state.token) {
+                this.stop();
+                return;
+            }
+
+            try {
+                const res = await new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .checkDataVersion(App.state.token);
+                });
+
+                if (res.version === -1) {
+                    // Session invalid
+                    App.forceLogout('Sesi telah berakhir dari server. Silakan login ulang.');
+                    return;
+                }
+
+                if (res.version !== App.state.dataVersion) {
+                    console.log('Version changed:', App.state.dataVersion, '->', res.version);
+                    App.state.dataVersion = res.version;
+
+                    // Show a subtle sync indicator for all roles
+                    DataSync.showSyncIndicator();
+                    
+                    // Fetch latest dashboard data silently (no Loading overlay)
+                    const dataRes = await new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .getDashboardData(App.state.token);
+                    });
+                    
+                    App.state.currentDashboardData = dataRes.data;
+                    
+                    // Trigger UI re-render on active page if it has a specific re-render method
+                    if (App.pages[App.state.activePage] && App.pages[App.state.activePage].onDataSync) {
+                        App.pages[App.state.activePage].onDataSync(dataRes.data);
+                    }
+
+                    DataSync.hideSyncIndicator();
+                }
+            } catch (err) {
+                console.warn('Polling error:', err);
+                DataSync.hideSyncIndicator();
+            }
+        },
+
+        showSyncIndicator() {
+            let el = document.getElementById('sync-indicator');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'sync-indicator';
+                el.title = 'Sinkronisasi data...';
+                el.style.cssText = [
+                    'position:fixed', 'bottom:20px', 'right:20px', 'z-index:9999',
+                    'display:flex', 'align-items:center', 'gap:8px',
+                    'background:var(--navy,#0D1B4C)', 'color:white',
+                    'padding:8px 16px', 'border-radius:999px',
+                    'font-size:12px', 'font-weight:700',
+                    'box-shadow:0 4px 12px rgba(0,0,0,0.25)',
+                    'animation:sync-fadein 0.3s ease',
+                    'pointer-events:none'
+                ].join(';');
+                el.innerHTML = `
+                    <div style="width:10px;height:10px;border-radius:50%;background:#34D399;animation:sync-pulse 1s infinite;"></div>
+                    Menyinkronkan data...
+                `;
+                // Add keyframes once
+                if (!document.getElementById('sync-indicator-style')) {
+                    const style = document.createElement('style');
+                    style.id = 'sync-indicator-style';
+                    style.textContent = `
+                        @keyframes sync-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+                        @keyframes sync-fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+                    `;
+                    document.head.appendChild(style);
+                }
+                document.body.appendChild(el);
+            }
+            el.style.display = 'flex';
+        },
+
+        hideSyncIndicator() {
+            const el = document.getElementById('sync-indicator');
+            if (el) el.style.display = 'none';
+        },
+        
+        updateVersionLocally(newVersion) {
+             App.state.dataVersion = newVersion;
+             // Immediately poll to fetch the new data that caused this version bump
+             this.poll();
+        }
+    };
+    
+    // Auto init on load
+    document.addEventListener('DOMContentLoaded', () => {
+        // App.init() will be called from Index.html router bootstrapper
+    });
+</script>

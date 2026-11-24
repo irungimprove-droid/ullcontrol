@@ -1,0 +1,179 @@
+<!-- ControlInput.html -->
+<div id="control-input-container"></div>
+
+<script>
+  App.registerPage('control-input',
+    async () => {
+      return `<div id="ci-content"></div>`;
+    },
+    async () => {
+      await renderControlInput();
+    }
+  );
+
+  App.pages['control-input'].onDataSync = function (data) {
+    if (document.getElementById('ci-content')) {
+      renderControlInput(data);
+    }
+  };
+
+  async function renderControlInput(preloadedData) {
+    const container = document.getElementById('ci-content');
+    if (!container) return;
+
+    let data = preloadedData;
+    if (!data) {
+      try {
+        const res = await App.api('getOperatorDashboard');
+        data = res.data;
+        App.state.currentDashboardData = data;
+      } catch (e) {
+        return;
+      }
+    }
+
+    let html = Helpers.renderHeader('Control Input', 'Koreksi pengurangan ULL');
+
+    if (!data.production || data.production.Status !== 'RUNNING') {
+      html += Helpers.renderNotInProductionState();
+      container.innerHTML = html;
+      return;
+    }
+
+    html += `
+      <div class="card" style="border-top: 4px solid var(--red);">
+        <h2 style="font-size: 16px; font-weight: 700; color: var(--red); margin-bottom: 16px;">Koreksi ULL</h2>
+
+        <form id="correctionForm" onsubmit="event.preventDefault(); submitCorrection();">
+          <div class="input-group" style="margin-bottom: 24px;">
+            <label class="input-label">Qty ULL yang dikurangkan</label>
+            <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
+              <button type="button" class="btn btn-secondary" style="width: 40px; height: 40px; padding: 0; font-size: 20px;" onclick="adjustQty(-1)">-</button>
+              <input type="number" id="ci-qty" class="input-field" value="0" min="0" max="99" required style="text-align: center; width: 80px; font-size: 18px; font-weight: bold; margin-bottom: 0;">
+              <button type="button" class="btn btn-secondary" style="width: 40px; height: 40px; padding: 0; font-size: 20px;" onclick="adjustQty(1)">+</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-red">Submit Koreksi</button>
+        </form>
+      </div>
+
+      <div class="card mt-4">
+        <h2 style="font-size: 14px; font-weight: 700; margin-bottom: 12px;">Data Saat Ini</h2>
+        <div class="flex justify-between items-center py-2 border-b">
+          <span class="text-sm text-gray-600">Total Process ULL (Sesi Ini)</span>
+          <span class="font-bold text-navy">${data.production.SessionTotalQtyULL != null ? data.production.SessionTotalQtyULL : data.production.TotalQtyULL} ULL <span style="font-size: 11px; color: var(--gray-400); font-weight: normal; margin-left: 4px;">(Total WO: ${data.production.TotalQtyULL})</span></span>
+        </div>
+        <div class="flex justify-between items-center py-2">
+          <span class="text-sm text-gray-600">Total Aktual Box (Sesi Ini)</span>
+          <span class="font-bold text-navy">${data.production.SessionTotalQtyBox != null ? data.production.SessionTotalQtyBox : data.production.TotalQtyBox} Box <span style="font-size: 11px; color: var(--gray-400); font-weight: normal; margin-left: 4px;">(Total WO: ${data.production.TotalQtyBox})</span></span>
+        </div>
+      </div>
+
+      <div class="card mt-4">
+        <h2 style="font-size: 14px; font-weight: 700; margin-bottom: 16px; color: var(--navy);">Riwayat Koreksi</h2>
+        <div class="table-container">
+          <table id="ci-table">
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>WO Number</th>
+                <th>Qty Koreksi</th>
+                <th>Oleh</th>
+              </tr>
+            </thead>
+            <tbody id="ci-tbody">
+              <tr><td colspan="4" class="text-center text-gray-400">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px;">
+           <button class="btn btn-secondary" style="width: auto; padding: 6px 12px; font-size: 12px;" id="ci-prev" onclick="loadControlInputHistory(window._ciPage - 1)">Previous</button>
+           <span id="ci-page-info" class="text-xs font-bold text-gray-600">Page 1</span>
+           <button class="btn btn-secondary" style="width: auto; padding: 6px 12px; font-size: 12px;" id="ci-next" onclick="loadControlInputHistory(window._ciPage + 1)">Next</button>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+    window._ciPage = 1;
+    loadControlInputHistory(1);
+  }
+
+  function adjustQty(amount) {
+    const qtyInput = document.getElementById('ci-qty');
+    let current = parseInt(qtyInput.value, 10) || 0;
+    current += amount;
+    if (current < 0) current = 0;
+    if (current > 99) current = 99;
+    qtyInput.value = current;
+  }
+
+  async function submitCorrection() {
+    const qtyULL = parseInt(document.getElementById('ci-qty').value, 10);
+
+    if (!qtyULL || qtyULL <= 0) {
+      AlertModal.show({ type: 'error', title: 'Gagal', message: 'Qty ULL harus lebih dari 0.' });
+      return;
+    }
+
+    Modal.show({
+      title: 'Konfirmasi Koreksi',
+      message: `Yakin akan mengurangi ${qtyULL} ULL dari data produksi?`,
+      confirmClass: 'btn-red',
+      confirmText: 'Ya, Koreksi',
+      onConfirm: async () => {
+        try {
+          const reqId = App.generateRequestId();
+          await App.api('correctULL', reqId, { qtyULL });
+          Toast.show('Koreksi berhasil disimpan', 'success');
+          document.getElementById('ci-qty').value = '0';
+          DataSync.poll();
+          // Reload the table
+          if (window._ciPage) {
+            loadControlInputHistory(window._ciPage);
+          }
+        } catch (e) {
+          AlertModal.show({ type: 'error', title: 'Koreksi Gagal', message: e.message || 'Terjadi kesalahan.' });
+        }
+      }
+    });
+  }
+
+  async function loadControlInputHistory(page) {
+    if (page < 1) return;
+    window._ciPage = page;
+
+    const tbody = document.getElementById('ci-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-gray-400">Loading...</td></tr>';
+
+    try {
+      const res = await App.api('getControlInputHistory', page, 10);
+      let html = '';
+      if (!res.data || res.data.length === 0) {
+        html = '<tr><td colspan="4" class="text-center text-gray-400">Tidak ada data riwayat koreksi</td></tr>';
+      } else {
+        res.data.forEach(row => {
+          html += `
+            <tr>
+              <td class="text-xs text-gray-600">${row.createdAt}</td>
+              <td class="font-bold">${Helpers.escapeHtml(row.woNumber)}</td>
+              <td class="font-bold text-red">-${row.qtyULL} ULL</td>
+              <td>${Helpers.escapeHtml(row.createdBy)}</td>
+            </tr>
+          `;
+        });
+      }
+
+      tbody.innerHTML = html;
+      document.getElementById('ci-page-info').innerText = `Page ${page}`;
+
+      document.getElementById('ci-prev').disabled = page === 1;
+      document.getElementById('ci-next').disabled = res.data.length < 10;
+
+    } catch (e) {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-red">Gagal memuat data</td></tr>';
+    }
+  }
+</script>

@@ -1,0 +1,58 @@
+<!-- AdminLogin.html -->
+<div id="admin-login-container">
+<div style="height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; background: var(--navy);">
+  
+  <div style="text-align: center; margin-bottom: 32px;">
+    <div style="display: inline-flex; justify-content: center; align-items: center; width: 64px; height: 64px; border-radius: 16px; background: white; margin-bottom: 16px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);">
+      <svg style="width: 36px; height: 36px; color: var(--navy);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+      </svg>
+    </div>
+    <h1 style="color: white; font-size: 24px; font-weight: 800; margin-bottom: 8px;">ADMINISTRATOR</h1>
+    <p style="color: var(--gray-400); font-size: 14px;">Masuk ke sistem kontrol ULL</p>
+  </div>
+  
+  <div class="card" style="width: 100%; max-width: 400px; padding: 32px 24px;">
+    <form id="adminLoginForm" onsubmit="event.preventDefault(); doAdminLogin();">
+      <div class="input-group">
+        <label class="input-label" for="admin-email">Email Admin</label>
+        <input type="email" id="admin-email" class="input-field" placeholder="Masukkan email" required autocomplete="email">
+      </div>
+      
+      <div class="input-group" style="margin-bottom: 24px;">
+        <label class="input-label" for="admin-password">Password</label>
+        <input type="password" id="admin-password" class="input-field" placeholder="Masukkan password" required autocomplete="current-password">
+      </div>
+      
+      <button type="submit" class="btn btn-primary" style="padding: 14px; font-size: 16px;">Masuk sebagai Admin</button>
+    </form>
+    
+
+  </div>
+  
+  <div style="margin-top: auto; padding-top: 40px; color: rgba(255,255,255,0.5); font-size: 12px;">
+    © 2026 ULL Control System
+  </div>
+</div>
+</div>
+
+<script>
+  App.registerPage('admin-login', async () => {
+    return document.getElementById('admin-login-container').innerHTML;
+  });
+
+  async function doAdminLogin() {
+    const email = document.getElementById('admin-email').value;
+    const password = document.getElementById('admin-password').value;
+    
+    try {
+      const res = await App.api('doLogin', email, password, 'ADMIN');
+      if (res.success) {
+        App.setSession(res.user);
+        await App.init(); // Routes based on role
+      }
+    } catch (e) {
+      // Error is handled by App.api Modal
+    }
+  }
+</script>

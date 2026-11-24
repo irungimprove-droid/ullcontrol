@@ -1,0 +1,361 @@
+<!-- ULLControl.html -->
+<div id="ull-control-container">
+  <div id="page-ull-control" style="padding-bottom: 24px;">
+    <div
+      style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <div style="cursor: pointer;" onclick="Sidebar.toggle()">
+          <svg style="width: 28px; height: 28px; color: var(--navy);" fill="none" viewBox="0 0 24 24"
+            stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </div>
+        <div>
+          <div style="font-size: 20px; font-weight: 700; color: var(--navy); text-transform: uppercase;">ULL CONTROL
+          </div>
+          <div style="font-size: 13px; color: var(--gray-600);">Kelola Label ULL</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="uc-running-line" style="margin-bottom: 24px;"></div>
+
+    <div style="font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 12px; text-transform: uppercase;">
+      KELOLA ULL</div>
+
+    <!-- Tabs -->
+    <div
+      style="display: flex; background: var(--gray-50); border-radius: 8px; margin-bottom: 24px; overflow: hidden; border: 1px solid var(--gray-200);">
+      <button id="uc-tab-add" style="flex: 1; padding: 12px; font-weight: 700; font-size: 14px; transition: all 0.2s;"
+        onclick="ucPage.switchTab('ADD')">ADD ULL</button>
+      <button id="uc-tab-reprocess"
+        style="flex: 1; padding: 12px; font-weight: 700; font-size: 14px; transition: all 0.2s;"
+        onclick="ucPage.switchTab('REPROCESS')">REPROSES</button>
+    </div>
+
+    <!-- ADD Tab Content -->
+    <div id="uc-content-add">
+      <div
+        style="font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 12px; text-transform: uppercase;">
+        INFORMASI ADD ULL</div>
+      <div class="card"
+        style="display: flex; padding: 0; overflow: hidden; border: 1px solid var(--gray-200); flex-wrap: wrap;">
+        <div
+          style="flex: 1; min-width: 150px; background: var(--gray-50); padding: 24px; text-align: center; border-right: 1px solid var(--gray-200);">
+          <div style="font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 16px;">STOCK QTY</div>
+          <svg style="width: 32px; height: 32px; color: var(--navy); margin: 0 auto 12px;" fill="none"
+            viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+          <div id="uc-stock-add"
+            style="font-size: 48px; font-weight: 700; color: var(--navy); line-height: 1; margin-bottom: 8px;">0</div>
+          <div style="font-size: 12px; color: var(--gray-600);">Label</div>
+        </div>
+        <div
+          style="flex: 2; min-width: 200px; padding: 24px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
+          <div style="font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 16px;">JUMLAH LABEL YANG
+            DITAMBAHKAN</div>
+          <div
+            style="display: flex; justify-content: center; align-items: center; gap: 24px; margin-bottom: 24px; flex-wrap: wrap;">
+            <button class="btn"
+              style="background: var(--gray-100); width: 48px; height: 48px; border-radius: 8px; font-size: 24px; color: var(--navy);"
+              onclick="ucPage.decrement()">-</button>
+            <input id="uc-counter-add" type="number" min="0" max="999"
+              style="font-size: 40px; font-weight: 700; color: var(--navy); text-align: center; margin: 0 16px; width: 80px; border: none; background: transparent; outline: none; -moz-appearance: textfield;"
+              value="0" onchange="ucPage.counter = parseInt(this.value)||0;" />
+            <button class="btn"
+              style="background: var(--gray-100); width: 48px; height: 48px; border-radius: 8px; font-size: 24px; color: var(--navy);"
+              onclick="ucPage.increment()">+</button>
+          </div>
+          <button class="btn btn-primary" style="padding: 14px; font-size: 14px; letter-spacing: 1px;"
+            onclick="ucPage.submit('ADD')">TAMBAHKAN</button>
+        </div>
+      </div>
+      <div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--gray-200); margin-top: 16px;">
+        <div
+          style="padding: 16px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; gap: 8px;">
+          <svg style="width: 20px; height: 20px; color: var(--navy);" fill="none" viewBox="0 0 24 24"
+            stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span style="font-size: 14px; font-weight: 700; color: var(--navy);">RIWAYAT ADD ULL</span>
+        </div>
+        <div class="table-responsive">
+          <table style="width: 100%; min-width: 300px;">
+            <thead>
+              <tr style="background: var(--navy); color: white;">
+                <th class="text-center" style="padding: 12px;">JAM</th>
+                <th class="text-center" style="padding: 12px;">QTY</th>
+              </tr>
+            </thead>
+            <tbody id="uc-history-add"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPROCESS Tab Content -->
+    <div id="uc-content-reprocess" class="hidden">
+      <div
+        style="font-size: 14px; font-weight: 700; color: var(--orange-dark); margin-bottom: 12px; text-transform: uppercase;">
+        INFORMASI REPROSES ULL</div>
+      <div class="card"
+        style="display: flex; padding: 0; overflow: hidden; border: 1px solid var(--orange-bg); flex-wrap: wrap;">
+        <div
+          style="flex: 1; min-width: 150px; background: var(--orange-bg); padding: 24px; text-align: center; border-right: 1px solid #FFE4C4;">
+          <div style="font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 16px;">STOCK QTY</div>
+          <svg style="width: 32px; height: 32px; color: var(--orange-dark); margin: 0 auto 12px;" fill="none"
+            viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+          <div id="uc-stock-reprocess"
+            style="font-size: 48px; font-weight: 700; color: var(--navy); line-height: 1; margin-bottom: 8px;">0</div>
+          <div style="font-size: 12px; color: var(--gray-600);">Label</div>
+        </div>
+        <div
+          style="flex: 2; min-width: 200px; padding: 24px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
+          <div style="font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 16px;">JUMLAH LABEL YANG
+            DIREPROSES</div>
+          <div
+            style="display: flex; justify-content: center; align-items: center; gap: 24px; margin-bottom: 24px; flex-wrap: wrap;">
+            <button class="btn"
+              style="background: var(--orange-bg); width: 48px; height: 48px; border-radius: 8px; font-size: 24px; color: var(--navy);"
+              onclick="ucPage.decrement()">-</button>
+            <input id="uc-counter-reprocess" type="number" min="0" max="999"
+              style="font-size: 40px; font-weight: 700; color: var(--navy); text-align: center; margin: 0 16px; width: 80px; border: none; background: transparent; outline: none; -moz-appearance: textfield;"
+              value="0" onchange="ucPage.counter = parseInt(this.value)||0;" />
+            <button class="btn"
+              style="background: var(--orange-bg); width: 48px; height: 48px; border-radius: 8px; font-size: 24px; color: var(--navy);"
+              onclick="ucPage.increment()">+</button>
+          </div>
+          <button class="btn btn-orange" style="padding: 14px; font-size: 14px; letter-spacing: 1px;"
+            onclick="ucPage.submit('REPROCESS')">REPROSES</button>
+        </div>
+      </div>
+      <div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--orange-bg); margin-top: 16px;">
+        <div style="padding: 16px; border-bottom: 1px solid #FFE4C4; display: flex; align-items: center; gap: 8px;">
+          <svg style="width: 20px; height: 20px; color: var(--orange-dark);" fill="none" viewBox="0 0 24 24"
+            stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span style="font-size: 14px; font-weight: 700; color: var(--orange-dark);">RIWAYAT REPROSES ULL</span>
+        </div>
+        <div class="table-responsive">
+          <table style="width: 100%; min-width: 300px;">
+            <thead>
+              <tr style="background: var(--orange-dark); color: white;">
+                <th class="text-center" style="padding: 12px;">JAM</th>
+                <th class="text-center" style="padding: 12px;">QTY</th>
+              </tr>
+            </thead>
+            <tbody id="uc-history-reprocess"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const ucPage = {
+    activeTab: 'ADD',
+    counter: 0,
+    maxStock: 0,
+    isSubmitting: false,
+
+    async init() {
+      this.switchTab('ADD');
+      await this.loadData();
+    },
+
+    async refresh() {
+      try {
+        const result = await App.callServer('getULLControlData', App.state.token);
+        if (result && result.success) {
+          this.renderData(result);
+        }
+      } catch (e) {
+        console.warn('ucPage.refresh error:', e);
+      }
+    },
+
+    switchTab(tab) {
+      this.activeTab = tab;
+      this.counter = 0;
+      this.updateCounterDisplay();
+      const container = document.getElementById('page-content') || document; const tabAdd = container.querySelector('#uc-tab-add');
+      const tabRep = container.querySelector('#uc-tab-reprocess');
+      const contentAdd = container.querySelector('#uc-content-add');
+      const contentRep = container.querySelector('#uc-content-reprocess');
+      if (!tabAdd || !tabRep || !contentAdd || !contentRep) return;
+      if (tab === 'ADD') {
+        tabAdd.style.background = 'var(--navy)'; tabAdd.style.color = 'white';
+        tabRep.style.background = 'transparent'; tabRep.style.color = 'var(--gray-600)';
+        contentAdd.classList.remove('hidden'); contentRep.classList.add('hidden');
+      } else {
+        tabAdd.style.background = 'transparent'; tabAdd.style.color = 'var(--gray-600)';
+        tabRep.style.background = 'var(--orange-dark)'; tabRep.style.color = 'white';
+        contentAdd.classList.add('hidden'); contentRep.classList.remove('hidden');
+      }
+    },
+
+    async loadData() {
+      Loading.show();
+      try {
+        const result = await App.callServer('getULLControlData', App.state.token);
+        if (!result || !result.success) {
+          Toast.show((result && result.message) || 'Gagal memuat data.', 'error');
+          return;
+        }
+        this.renderData(result);
+      } catch (e) {
+        Toast.show(e.message || 'Terjadi kesalahan.', 'error');
+      } finally {
+        Loading.hide();
+      }
+    },
+
+    renderData(data) {
+      const p = data.production;
+      const container = document.getElementById('page-content') || document; const runEl = container.querySelector('#uc-running-line');
+
+      if (!p) {
+        this.maxStock = 0; this.counter = 0; this.updateCounterDisplay();
+        const sa = document.getElementById('uc-stock-add'); if (sa) sa.innerText = '0';
+        const sr = document.getElementById('uc-stock-reprocess'); if (sr) sr.innerText = '0';
+        if (runEl) runEl.innerHTML = '<div class="card text-center" style="background: var(--navy); color: white;">TIDAK ADA PRODUKSI</div>';
+        this._renderHistory([], []);
+        return;
+      }
+
+      const sessionTarget = p.SessionTargetBox != null ? p.SessionTargetBox : p.TargetBox || 0;
+      const sessionActual = p.SessionTotalQtyBox != null ? p.SessionTotalQtyBox : p.TotalQtyBox || 0;
+      const totalActual = p.TotalQtyBox || 0;
+      const totalTarget = p.TargetBox || 0;
+      const week = p.Week || '-';
+      const est = p.SessionTargetULL != null ? p.SessionTargetULL : p.EstimatedULL || 0;
+      if (runEl) runEl.innerHTML =
+        '<div class="card" style="background: var(--navy); color: white; padding: 16px; margin-bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">' +
+        '<div>' +
+        '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">' +
+        '<div style="width: 10px; height: 10px; border-radius: 50%; background-color: var(--green);"></div>' +
+        '<span style="font-size: 12px; font-weight: 600; letter-spacing: 1px; color: var(--green);">RUNNING</span>' +
+        '</div>' +
+        '<div style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">' + p.ArticleName + ' <span style="color: rgba(255,255,255,0.3); margin: 0 4px;">|</span> ' + p.ArticleNumber + '</div>' +
+        '<div style="font-size: 12px; color: var(--gray-200);">WO : ' + p.WONumber + ' | SESI : ' + sessionActual + ' / ' + sessionTarget + ' Box <span style="color: rgba(255,255,255,0.5);">(Total: ' + totalActual + '/' + totalTarget + ' Box)</span></div>' +
+        '</div>' +
+        '<div style="background: white; border-radius: 8px; padding: 8px 16px; text-align: center; color: var(--navy);">' +
+        '<div style="font-size: 12px; font-weight: 600;">Week ' + week + '</div>' +
+        '<div style="font-size: 16px; font-weight: 700;">' + est + ' ULL</div>' +
+        '</div>' +
+        '</div>';
+
+      this.maxStock = p.StockULL || 0;
+      const stockAdd = container.querySelector('#uc-stock-add');
+      const stockRep = container.querySelector('#uc-stock-reprocess');
+      if (stockAdd) stockAdd.innerText = this.maxStock;
+      if (stockRep) stockRep.innerText = this.maxStock;
+
+      if (this.activeTab === 'REPROCESS' && this.counter > this.maxStock) {
+        this.counter = this.maxStock; this.updateCounterDisplay();
+      }
+
+      const history = Array.isArray(data.history) ? data.history : [];
+      this._renderHistory(
+        history.filter(function (h) { return h.Type === 'ADD'; }),
+        history.filter(function (h) { return h.Type === 'REPROCESS'; })
+      );
+    },
+
+    _renderHistory(addData, repData) {
+      const noData = '<tr><td colspan="2" class="text-center" style="padding: 16px; color: var(--gray-400);">Belum ada riwayat hari ini</td></tr>';
+      const toRow = function (h, sign) {
+        var d = new Date(h.CreatedAt);
+        var time = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (v) { return v.toString().padStart(2, '0'); }).join(':');
+        return '<tr><td class="text-center font-bold">' + time + '</td><td class="text-center" style="color:var(--gray-600);">' + sign + h.Qty + '</td></tr>';
+      };
+      var container = document.getElementById('page-content') || document; var ha = container.querySelector('#uc-history-add');
+      if (ha) ha.innerHTML = addData.length === 0 ? noData : addData.map(function (h) { return toRow(h, '+'); }).join('');
+      var hr = container.querySelector('#uc-history-reprocess');
+      if (hr) hr.innerHTML = repData.length === 0 ? noData : repData.map(function (h) { return toRow(h, '-'); }).join('');
+    },
+
+    increment() {
+      if (this.activeTab === 'ADD') { if (this.counter < 999) this.counter++; }
+      else { if (this.counter < this.maxStock) this.counter++; }
+      this.updateCounterDisplay();
+    },
+
+    decrement() {
+      if (this.counter > 0) { this.counter--; this.updateCounterDisplay(); }
+    },
+
+    updateCounterDisplay() {
+      var container = document.getElementById('page-content') || document; var el = container.querySelector(this.activeTab === 'ADD' ? '#uc-counter-add' : '#uc-counter-reprocess');
+      if (el) { if (el.tagName === 'INPUT') { el.value = this.counter; } else { el.innerText = this.counter; } }
+    },
+
+    submit(type) {
+      if (this.isSubmitting) return;
+      if (this.counter <= 0) { Toast.show('Jumlah harus lebih dari 0', 'warning'); return; }
+      var self = this;
+      var isAdd = type === 'ADD';
+      var actionName = isAdd ? 'menambahkan' : 'mereproses';
+      var qty = this.counter;
+      Modal.show({
+        title: isAdd ? 'Tambah ULL' : 'Reproses ULL',
+        message: 'Apakah Anda yakin ingin ' + actionName + ' ' + qty + ' Label?',
+        confirmText: 'Ya',
+        confirmClass: isAdd ? 'btn-primary' : 'btn-orange',
+        onCancel: function () { self.isSubmitting = false; },
+        onConfirm: async function () {
+          if (self.isSubmitting) return;
+          self.isSubmitting = true;
+          Loading.show();
+          try {
+            var reqId = App.generateRequestId();
+            var endpoint = isAdd ? 'addULL' : 'reprocessULL';
+            var result;
+            try {
+              result = await App.callServer(endpoint, App.state.token, reqId, { qty: qty });
+            } catch (callErr) {
+              await self.refresh();
+              var msg = callErr && callErr.message ? callErr.message : 'Terjadi kesalahan server.';
+              Toast.show('Peringatan: ' + msg + ' — Cek riwayat untuk konfirmasi.', 'error');
+              return;
+            }
+            if (!result || !result.success) {
+              await self.refresh();
+              Toast.show((result && result.message) || 'Respons tidak valid. Data diperbarui.', 'error');
+              return;
+            }
+            self.counter = 0;
+            self.updateCounterDisplay();
+            Toast.show('Berhasil ' + actionName + ' ' + qty + ' label', 'success');
+            await self.refresh();
+          } catch (e) {
+            Toast.show(e.message || 'Terjadi kesalahan.', 'error');
+          } finally {
+            self.isSubmitting = false;
+            Loading.hide();
+          }
+        }
+      });
+    }
+  };
+
+  App.registerPage('ull-control', async function () {
+    return document.getElementById('ull-control-container').innerHTML;
+  }, async function () {
+    await ucPage.init();
+  });
+
+  App.pages['ull-control'].onDataSync = function () {
+    ucPage.refresh();
+  };
+</script>

@@ -1,0 +1,629 @@
+<!-- DashboardMonitoring.html -->
+<div id="dashboard-monitoring-container">
+  <!-- Dynamic Content Injected Here -->
+</div>
+
+<script>
+  App.registerPage('dashboard-monitoring',
+    async () => {
+      return `<div id="dm-content"></div>`;
+    },
+    async () => {
+      await renderMonitoringDashboard();
+    }
+  );
+
+  App.pages['dashboard-monitoring'].onDataSync = function (data) {
+    if (!data) return;
+    // Partial update: only update the live section (header, running line, KPI cards)
+    // The chart section is left untouched so it doesn’t flash or reload
+    const liveSection = document.getElementById('dm-live-section');
+    if (liveSection) {
+      liveSection.innerHTML = buildMonitoringLiveSection(data);
+    } else {
+      // Full render if dm-live-section not present yet
+      renderMonitoringDashboard(data);
+    }
+  };
+
+  /**
+   * Builds only the live / dynamic portion of the monitoring dashboard:
+   * header, running line, and KPI cards. Used by both initial render and onDataSync.
+   */
+  function buildMonitoringLiveSection(data) {
+    let html = Helpers.renderHeader('Monitoring Dashboard', `${data.date} | Week ${data.week}`);
+
+    if (data.production && data.production.Status === 'RUNNING') {
+      html += Helpers.renderRunningLine(data.production);
+    } else {
+      html += Helpers.renderRunningLine(null);
+    }
+
+    html += Helpers.renderKPICards(data.kpi);
+    return html;
+  }
+
+  async function renderMonitoringDashboard(preloadedData) {
+    const container = document.getElementById('dm-content');
+    if (!container) return;
+
+    let data = preloadedData;
+    if (!data) {
+      try {
+        const res = await App.api('getDashboardData');
+        data = res.data;
+        App.state.currentDashboardData = data;
+      } catch (e) {
+        return;
+      }
+    }
+
+    // Check if chart already rendered (re-mount case from onDataSync with data)
+    if (preloadedData && document.getElementById('dm-live-section')) {
+      document.getElementById('dm-live-section').innerHTML = buildMonitoringLiveSection(data);
+      return;
+    }
+
+    // Full initial render
+    container.innerHTML = `
+      <div id="dm-live-section">${buildMonitoringLiveSection(data)}</div>
+      <div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--gray-200); margin-bottom: 40px; box-shadow: 0 4px 6px rgba(0,0,0,0.02);">
+        <div style="padding: 24px 24px 0 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;">
+            <div>
+              <div style="font-size: 20px; font-weight: 800; color: var(--navy);">Grafik Produksi</div>
+              <div style="font-size: 14px; font-weight: 600; color: var(--gray-500); margin-top: 4px;">Total produksi (Box) per periode</div>
+            </div>
+            <div id="chart-filter-container" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;"></div>
+          </div>
+          <div style="background: var(--gray-100); border-radius: 12px; padding: 6px; display: inline-flex; overflow-x: auto; max-width: 100%;">
+            <button class="chart-tab active" data-mode="hourly" onclick="window.switchChartTab('hourly', this)">Per Jam</button>
+            <button class="chart-tab" data-mode="daily" onclick="window.switchChartTab('daily', this)">Per Hari</button>
+            <button class="chart-tab" data-mode="weekly" onclick="window.switchChartTab('weekly', this)">Per Minggu</button>
+            <button class="chart-tab" data-mode="monthly" onclick="window.switchChartTab('monthly', this)">Per Bulan</button>
+            <button class="chart-tab" data-mode="yearly" onclick="window.switchChartTab('yearly', this)">Per Tahun</button>
+          </div>
+        </div>
+        <div style="padding: 24px; position: relative; min-height: 400px; display: flex; flex-direction: column;">
+          <div style="font-size: 12px; font-weight: 700; color: var(--gray-600); margin-bottom: 12px;">Produksi (Box)</div>
+          <div id="chart-scroll-container" style="flex: 1; position: relative; overflow-x: auto; overflow-y: hidden;">
+            <div id="chart-loading" style="display: none; position: absolute; inset: 0; background: rgba(255,255,255,0.8); align-items: center; justify-content: center; z-index: 5;">
+              <div style="color: var(--gray-600); font-weight: 600;">Memuat data...</div>
+            </div>
+            <div id="canvas-wrapper" style="position: relative; height: 300px; min-width: 100%;">
+              <canvas id="production-chart" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block;"></canvas>
+            </div>
+            <div id="chart-empty" style="display: none; text-align: center; padding: 60px 20px; color: var(--gray-400); position: absolute; inset: 0; align-items: center; justify-content: center; flex-direction: column; width: 100%;">
+              <svg style="width: 48px; height: 48px; margin: 0 auto 12px; color: var(--gray-400);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+              <div style="font-weight: 600; font-size: 14px;">Tidak ada data pada periode ini</div>
+            </div>
+          </div>
+          <div id="chart-summary-cards" style="display: flex; align-items: center; margin-top: 32px; border-top: 1px solid var(--gray-200); padding-top: 24px;"></div>
+        </div>
+      </div>
+    `;
+
+    // Load initial chart
+    window.switchChartTab('hourly', document.querySelector('.chart-tab.active'));
+  }
+
+  // ─── Chart State ─────────────────────────────────────────
+  window._chartCache = {};
+  window._currentChartMode = 'hourly';
+  window._chartPoints = []; // For tooltips
+
+  // Format helpers for date inputs
+  const _fmDate = (d) => {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  const _fmMonth = (d) => {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  };
+  const _getISOWeek = (d) => {
+    const date = new Date(d.getTime());
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() + 3 - (date.getDay() + 6) % 7);
+    const week1 = new Date(date.getFullYear(), 0, 4);
+    const w = 1 + Math.round(((date.getTime() - week1.getTime()) / 86400000 - 3 + (week1.getDay() + 6) % 7) / 7);
+    return date.getFullYear() + '-W' + String(w).padStart(2, '0');
+  };
+
+  window.renderChartFilters = function (mode) {
+    const container = document.getElementById('chart-filter-container');
+    if (!container) return;
+
+    const now = new Date();
+    let html = '';
+
+    if (mode === 'hourly') {
+      html = `<input type="date" id="cf-date" value="${_fmDate(now)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">`;
+    } else if (mode === 'daily') {
+      const past = new Date(); past.setDate(past.getDate() - 14);
+      html = `
+         <input type="date" id="cf-start" value="${_fmDate(past)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">
+         <span style="color: var(--gray-500); font-weight: 600;">s/d</span>
+         <input type="date" id="cf-end" value="${_fmDate(now)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">
+       `;
+    } else if (mode === 'weekly') {
+      const past = new Date(); past.setDate(past.getDate() - (7 * 12)); // 12 weeks
+      html = `
+         <input type="week" id="cf-start" value="${_getISOWeek(past)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">
+         <span style="color: var(--gray-500); font-weight: 600;">s/d</span>
+         <input type="week" id="cf-end" value="${_getISOWeek(now)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">
+       `;
+    } else if (mode === 'monthly') {
+      const past = new Date(); past.setMonth(past.getMonth() - 11);
+      html = `
+         <input type="month" id="cf-start" value="${_fmMonth(past)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">
+         <span style="color: var(--gray-500); font-weight: 600;">s/d</span>
+         <input type="month" id="cf-end" value="${_fmMonth(now)}" class="form-input" style="padding: 8px 12px; width: auto; font-size: 13px;" onchange="window.fetchChartData()">
+       `;
+    } else if (mode === 'yearly') {
+      const past = now.getFullYear() - 4;
+      html = `
+         <input type="number" id="cf-start" value="${past}" class="form-input" style="padding: 8px 12px; width: 80px; font-size: 13px;" onchange="window.fetchChartData()">
+         <span style="color: var(--gray-500); font-weight: 600;">s/d</span>
+         <input type="number" id="cf-end" value="${now.getFullYear()}" class="form-input" style="padding: 8px 12px; width: 80px; font-size: 13px;" onchange="window.fetchChartData()">
+       `;
+    }
+
+    container.innerHTML = html;
+  };
+
+  window.getChartFilterValues = function (mode) {
+    const filters = {};
+    if (mode === 'hourly') {
+      const d = document.getElementById('cf-date');
+      if (d) filters.date = d.value;
+    } else if (mode === 'daily') {
+      const s = document.getElementById('cf-start');
+      const e = document.getElementById('cf-end');
+      if (s) filters.startDate = s.value;
+      if (e) filters.endDate = e.value;
+    } else if (mode === 'weekly') {
+      const s = document.getElementById('cf-start');
+      const e = document.getElementById('cf-end');
+      if (s) filters.startWeek = s.value;
+      if (e) filters.endWeek = e.value;
+    } else if (mode === 'monthly') {
+      const s = document.getElementById('cf-start');
+      const e = document.getElementById('cf-end');
+      if (s) filters.startMonth = s.value;
+      if (e) filters.endMonth = e.value;
+    } else if (mode === 'yearly') {
+      const s = document.getElementById('cf-start');
+      const e = document.getElementById('cf-end');
+      if (s) filters.startYear = s.value;
+      if (e) filters.endYear = e.value;
+    }
+    return filters;
+  };
+
+  window.switchChartTab = function (mode, btnEl) {
+    window._currentChartMode = mode;
+    const tabs = document.querySelectorAll('.chart-tab');
+    tabs.forEach(t => t.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+
+    window.renderChartFilters(mode);
+    window.fetchChartData();
+  };
+
+  window.fetchChartData = async function () {
+    const mode = window._currentChartMode;
+    const filters = window.getChartFilterValues(mode);
+
+    const canvas = document.getElementById('production-chart');
+    const emptyEl = document.getElementById('chart-empty');
+    const loadingEl = document.getElementById('chart-loading');
+
+    if (!canvas) return;
+
+    canvas.style.opacity = '0.3';
+    emptyEl.style.display = 'none';
+    loadingEl.style.display = 'flex';
+
+    try {
+      // Don't cache here, as filters change dynamically
+      const res = await App.api('getChartData', mode, filters);
+      const chartData = res;
+
+      loadingEl.style.display = 'none';
+
+      // Check if all values are 0 or empty array
+      const hasData = chartData.values && chartData.values.some(v => v > 0);
+
+      if (!hasData) {
+        emptyEl.style.display = 'flex';
+        canvas.style.display = 'none';
+        window.renderChartSummary(null);
+        return;
+      }
+
+      canvas.style.display = 'block';
+      canvas.style.opacity = '1';
+
+      window.drawLineChart(canvas, chartData.labels, chartData.values, mode);
+      window.renderChartSummary(chartData);
+    } catch (e) {
+      loadingEl.style.display = 'none';
+      emptyEl.style.display = 'flex';
+      canvas.style.display = 'none';
+    }
+  };
+
+  /**
+   * Renders the summary strip below the chart.
+   * Only shows Total Produksi — dynamically computed from the current chart data.
+   */
+  window.renderChartSummary = function (data) {
+    const container = document.getElementById('chart-summary-cards');
+    if (!container) return;
+
+    // No data or all-zero: show empty state
+    if (!data || !data.values || data.values.length === 0 || !data.values.some(v => v > 0)) {
+      container.innerHTML = `
+        <div style="display: flex; gap: 12px; align-items: center;">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: var(--gray-100); color: var(--gray-400); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+          </div>
+          <div>
+            <div style="font-size: 12px; font-weight: 600; color: var(--gray-500);">Total Produksi</div>
+            <div style="font-size: 20px; font-weight: 800; color: var(--gray-600);">-</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const total = data.values.reduce((a, b) => a + b, 0);
+
+    container.innerHTML = `
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: #EEF2FF; color: #4F46E5; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+        </div>
+        <div>
+          <div style="font-size: 12px; font-weight: 600; color: var(--gray-500);">Total Produksi</div>
+          <div style="font-size: 20px; font-weight: 800; color: #4338CA;">
+            ${total.toLocaleString('id-ID')} <span style="font-size: 14px; font-weight: 600; color: var(--gray-400);">Box</span>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.drawLineChart = function (canvas, labels, values, mode) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+
+    // Dynamic width depending on number of labels, to allow scrolling if too many points
+    const minStepX = 60; // Minimum px between points
+    const calculatedWidth = (labels.length - 1) * minStepX + 80;
+    const W = Math.max(rect.width, calculatedWidth);
+    const H = 300;
+
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, W, H);
+
+    const n = labels.length;
+    if (n === 0) return;
+
+    const maxVal = Math.max(...values, 10);
+    // Add 20% headroom to top
+    let upperLimit = Math.ceil(maxVal * 1.2);
+    // Round to nearest neat number depending on size
+    if (upperLimit > 100) upperLimit = Math.ceil(upperLimit / 100) * 100;
+    else if (upperLimit > 10) upperLimit = Math.ceil(upperLimit / 10) * 10;
+
+    const paddingLeft   = 40;
+    const paddingRight  = 40;
+    const paddingTop    = 40;
+    // Extra bottom padding for rotated labels on hourly/daily/weekly/monthly
+    const alwaysRotate  = (mode === 'hourly' || mode === 'daily' || mode === 'weekly' || mode === 'monthly');
+    const paddingBottom = alwaysRotate ? 70 : 40;
+    const chartW = W - paddingLeft - paddingRight;
+    const chartH = H - paddingTop - paddingBottom;
+
+    // Draw horizontal grid lines
+    const gridLines = 5;
+    ctx.lineWidth = 1;
+
+    for (let g = 0; g <= gridLines; g++) {
+      const y = paddingTop + (chartH / gridLines) * g;
+      ctx.beginPath();
+      ctx.moveTo(paddingLeft, y);
+      ctx.lineTo(W - paddingRight, y);
+      ctx.strokeStyle = g === gridLines ? '#E5E7EB' : '#F3F4F6';
+      ctx.setLineDash(g === gridLines ? [] : [4, 4]);
+      ctx.stroke();
+
+      // Y-axis labels
+      const gridVal = Math.round(upperLimit - (upperLimit / gridLines) * g);
+      ctx.setLineDash([]);
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillStyle = '#6B7280';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(gridVal.toLocaleString('id-ID'), paddingLeft - 10, y);
+    }
+
+    // Prepare points
+    const points = [];
+    const stepX = n > 1 ? chartW / (n - 1) : chartW;
+    for (let i = 0; i < n; i++) {
+      points.push({
+        x: paddingLeft + i * stepX,
+        y: paddingTop + chartH - (values[i] / upperLimit) * chartH,
+        label: labels[i],
+        value: values[i]
+      });
+    }
+
+    // Store globally for tooltip hit testing
+    window._chartPoints = points;
+
+    // ── Helper: determine if an hourly label is in the blue (daytime) zone ──
+    // Blue zone: 07:00 – 19:59.  Grey zone: 20:00 – 06:59.
+    function _isBlueHour(label) {
+      const h = parseInt(label, 10); // label is "HH:00"
+      return h >= 7 && h <= 19;
+    }
+
+    // ── Draw line (single colour or segment-coloured for hourly) ───────────
+    if (n > 1) {
+      if (mode === 'hourly') {
+        // Draw segment-by-segment so each segment can have its own colour.
+        // Uses the midpoint-quadratic approach so the curve stays smooth.
+        for (let i = 0; i < n - 1; i++) {
+          const segColor = _isBlueHour(labels[i]) ? '#2563EB' : '#9CA3AF';
+          const xc = (points[i].x + points[i + 1].x) / 2;
+          const yc = (points[i].y + points[i + 1].y) / 2;
+
+          ctx.beginPath();
+          if (i === 0) {
+            ctx.moveTo(points[i].x, points[i].y);
+          } else {
+            const prevXc = (points[i - 1].x + points[i].x) / 2;
+            const prevYc = (points[i - 1].y + points[i].y) / 2;
+            ctx.moveTo(prevXc, prevYc);
+          }
+          ctx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
+          ctx.strokeStyle = segColor;
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        // Last half-segment to the final point
+        if (n >= 2) {
+          const lastColor = _isBlueHour(labels[n - 2]) ? '#2563EB' : '#9CA3AF';
+          const prevXc = (points[n - 2].x + points[n - 1].x) / 2;
+          const prevYc = (points[n - 2].y + points[n - 1].y) / 2;
+          ctx.beginPath();
+          ctx.moveTo(prevXc, prevYc);
+          ctx.quadraticCurveTo(points[n - 2].x, points[n - 2].y, points[n - 1].x, points[n - 1].y);
+          ctx.strokeStyle = lastColor;
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      } else {
+        // Single blue line for all non-hourly modes
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 0; i < n - 1; i++) {
+          const xc = (points[i].x + points[i + 1].x) / 2;
+          const yc = (points[i].y + points[i + 1].y) / 2;
+          ctx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
+        }
+        ctx.quadraticCurveTo(points[n - 2].x, points[n - 2].y, points[n - 1].x, points[n - 1].y);
+        ctx.strokeStyle = '#2563EB';
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    // ── Draw point circles ─────────────────────────────────────────────────
+    for (let i = 0; i < n; i++) {
+      const pt = points[i];
+      const ptColor = (mode === 'hourly' && !_isBlueHour(labels[i])) ? '#9CA3AF' : '#2563EB';
+
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'white';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = ptColor;
+      ctx.stroke();
+    }
+
+    // ── X-axis labels: rotated for hourly/daily/weekly/monthly ────────────
+    for (let i = 0; i < n; i++) {
+      const pt = points[i];
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillStyle = '#6B7280';
+
+      if (alwaysRotate) {
+        ctx.save();
+        ctx.translate(pt.x, paddingTop + chartH + 10);
+        ctx.rotate(-Math.PI / 4);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText(labels[i], 0, 0);
+        ctx.restore();
+      } else {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(labels[i], pt.x, paddingTop + chartH + 12);
+      }
+    }
+
+    // Attach or reattach mouse/touch events for tooltip
+    if (!canvas._hasTooltipEvents) {
+      canvas._hasTooltipEvents = true;
+      let activeTooltipIndex = -1;
+
+      const drawTooltip = (index) => {
+        if (index === activeTooltipIndex) return; // No change
+        activeTooltipIndex = index;
+
+        // Redraw whole chart to clear previous tooltip
+        window.drawLineChart(canvas, labels, values, mode);
+
+        if (index >= 0) {
+          const pt = window._chartPoints[index];
+          const txtVal = pt.value.toLocaleString('id-ID') + ' Box';
+          const txtLabel = pt.label;
+
+          ctx.font = '700 12px Inter, sans-serif';
+          const valW = ctx.measureText(txtVal).width;
+          ctx.font = '600 11px Inter, sans-serif';
+          const lblW = ctx.measureText(txtLabel).width;
+          const boxW = Math.max(valW, lblW) + 24;
+          const boxH = 50;
+
+          let boxX = pt.x - boxW / 2;
+          let boxY = pt.y - boxH - 12;
+
+          // boundary check
+          if (boxX < 0) boxX = 10;
+          if (boxX + boxW > W) boxX = W - boxW - 10;
+          if (boxY < 0) boxY = pt.y + 12; // flip to bottom if off top
+
+          // Highlight point (respect hourly colour zones)
+          const hlColor = (mode === 'hourly' && !_isBlueHour(labels[index])) ? '#9CA3AF' : '#2563EB';
+          const hlGlow  = hlColor === '#9CA3AF' ? 'rgba(156,163,175,0.3)' : 'rgba(59,130,246,0.3)';
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = hlColor;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = hlGlow;
+          ctx.stroke();
+
+          // Tooltip box
+          ctx.fillStyle = '#1E293B'; // Dark background
+          ctx.shadowColor = 'rgba(0,0,0,0.15)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 4;
+
+          ctx.beginPath();
+          ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+          ctx.fill();
+
+          ctx.shadowColor = 'transparent'; // reset
+
+          // Tooltip text
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '600 11px Inter, sans-serif';
+          ctx.textBaseline = 'top';
+          ctx.fillText(txtLabel, boxX + boxW / 2, boxY + 8);
+
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = '700 13px Inter, sans-serif';
+          ctx.fillText(txtVal, boxX + boxW / 2, boxY + 24);
+        }
+      };
+
+      const handleHover = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        // Calculate scale because canvas style width can differ from inner width
+        const scaleX = canvas.width / (rect.width * dpr);
+        // Mouse pos relative to canvas element CSS size
+        let clientX, clientY;
+        if (e.touches && e.touches.length > 0) {
+          clientX = e.touches[0].clientX;
+          clientY = e.touches[0].clientY;
+        } else {
+          clientX = e.clientX;
+          clientY = e.clientY;
+        }
+
+        const x = (clientX - rect.left) * scaleX;
+        const y = (clientY - rect.top) * scaleX; // assuming uniform scale
+
+        let nearestIndex = -1;
+        let minDist = 30; // Threshold px for hit detection
+
+        for (let i = 0; i < window._chartPoints.length; i++) {
+          const pt = window._chartPoints[i];
+          const dist = Math.sqrt(Math.pow(pt.x - x, 2) + Math.pow(pt.y - y, 2));
+          if (dist < minDist) {
+            minDist = dist;
+            nearestIndex = i;
+          }
+        }
+
+        drawTooltip(nearestIndex);
+      };
+
+      canvas.addEventListener('mousemove', handleHover);
+      canvas.addEventListener('touchmove', handleHover, { passive: true });
+      canvas.addEventListener('mouseleave', () => drawTooltip(-1));
+      canvas.addEventListener('touchend', () => drawTooltip(-1));
+    }
+  };
+
+  let _chartResizeTimer;
+  window.addEventListener('resize', () => {
+    if (App.state.activePage === 'dashboard-monitoring') {
+      clearTimeout(_chartResizeTimer);
+      _chartResizeTimer = setTimeout(() => {
+        window.fetchChartData();
+      }, 200);
+    }
+  });
+</script>
+
+<style>
+  .chart-tab {
+    padding: 8px 24px;
+    border: none;
+    background: transparent;
+    color: var(--gray-500);
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .chart-tab:hover {
+    color: var(--navy);
+  }
+
+  .chart-tab.active {
+    background: var(--navy);
+    color: white;
+    box-shadow: 0 2px 4px rgba(13, 27, 76, 0.2);
+  }
+
+  .form-input {
+    border: 1px solid var(--gray-300);
+    border-radius: 6px;
+    outline: none;
+    font-family: 'Inter', sans-serif;
+    color: var(--navy);
+    font-weight: 600;
+  }
+
+  .form-input:focus {
+    border-color: var(--blue-bright);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  }
+</style>

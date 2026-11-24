@@ -1,0 +1,182 @@
+<!-- DailyHistory.html -->
+<div id="daily-history-container">
+
+  <div class="card hk-filter-card" style="margin-bottom: 24px;">
+    <div class="hk-filter-grid" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
+      <div style="flex: 1; min-width: 150px;">
+        <label class="input-label" style="font-size: 12px;">Dari Tanggal</label>
+        <input type="date" id="hk-start-date" class="input-field" onchange="loadOverallHistory()">
+      </div>
+      <div style="flex: 1; min-width: 150px;">
+        <label class="input-label" style="font-size: 12px;">Sampai Tanggal</label>
+        <input type="date" id="hk-end-date" class="input-field" onchange="loadOverallHistory()">
+      </div>
+      <div style="flex: 2; min-width: 250px;">
+        <label class="input-label" style="font-size: 12px;">WO Number / Article Name</label>
+        <input type="text" id="hk-search" class="input-field" placeholder="Cari WO / Artikel..."
+          onkeydown="if(event.key === 'Enter') loadOverallHistory()">
+      </div>
+      <button class="btn btn-primary hk-filter-btn" style="padding: 12px 24px;" onclick="loadOverallHistory()">
+        <svg style="width: 16px; height: 16px; margin-right: 8px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        Filter
+      </button>
+    </div>
+  </div>
+
+  <div class="hk-summary-grid" style="display: flex; justify-content: flex-end; margin-bottom: 24px;">
+    <div class="card"
+      style="margin-bottom: 0; padding: 16px 24px; background: var(--navy); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 200px;">
+      <div style="font-size: 12px; font-weight: 600; color: var(--gray-200); margin-bottom: 4px;">TOTAL QTY BOX</div>
+      <div id="hk-total-qty" style="font-size: 28px; font-weight: 700;">0</div>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--gray-200); margin-bottom: 40px;">
+    <div class="table-responsive" style="overflow-x: auto;">
+      <table style="width: 100%; min-width: 1100px; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--navy); color: white;">
+            <th class="text-left" style="padding: 12px 16px;">NO</th>
+            <th class="text-left" style="padding: 12px 16px;">WO</th>
+            <th class="text-left" style="padding: 12px 16px;">TANGGAL</th>
+            <th class="text-left" style="padding: 12px 16px;">WEEK</th>
+            <th class="text-left" style="padding: 12px 16px;">ARTICLE NAME</th>
+            <th class="text-left" style="padding: 12px 16px;">ARTICLE NUMBER</th>
+            <th class="text-center" style="padding: 12px 16px;">TARGET BOX</th>
+            <th class="text-center" style="padding: 12px 16px;">TARGET ULL</th>
+            <th class="text-center" style="padding: 12px 16px;">ACTUAL BOX</th>
+            <th class="text-center" style="padding: 12px 16px;">ACTUAL ULL</th>
+            <th class="text-center" style="padding: 12px 16px;">VARIANCE</th>
+            <th class="text-center" style="padding: 12px 16px;">ACHIEVE</th>
+            <th class="text-center" style="padding: 12px 16px;">STATUS</th>
+          </tr>
+        </thead>
+        <tbody id="hk-table-body">
+          <tr>
+            <td colspan="13" class="text-center text-gray-400">Loading...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  App.registerPage('daily-history',
+    async () => {
+      return document.getElementById('daily-history-container').innerHTML;
+    },
+    async () => {
+      Helpers.renderHeader('Daily History', 'Rekapitulasi Produksi Harian');
+      document.getElementById('hk-start-date').value = '';
+      document.getElementById('hk-end-date').value = '';
+      document.getElementById('hk-search').value = '';
+      await loadOverallHistory();
+    }
+  );
+
+  // Auto-refresh saat ada pembaruan data dari polling
+  App.pages['daily-history'].onDataSync = function() {
+    if (document.getElementById('hk-table-body')) {
+      loadOverallHistory();
+    }
+  };
+
+  async function loadOverallHistory(_retryCount) {
+    const retryCount = _retryCount || 0;
+    const startDate = (document.getElementById('hk-start-date') || {}).value || '';
+    const endDate = (document.getElementById('hk-end-date') || {}).value || '';
+    const search = (document.getElementById('hk-search') || {}).value || '';
+    const tbody = document.getElementById('hk-table-body');
+    if (!tbody) return;
+
+    if (retryCount === 0) {
+      tbody.innerHTML = '<tr><td colspan="13" class="text-center text-gray-400">Loading...</td></tr>';
+    }
+
+    try {
+      const res = await App.apiSilent('getOverallHistory', startDate, endDate, search.trim());
+      if (!res || !res.data || res.data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="13" class="text-center text-gray-400">Data tidak ditemukan.</td></tr>';
+        renderSummary({ totalQty: 0 });
+        return;
+      }
+
+      renderSummary(res.summary);
+      let html = '';
+
+      res.data.forEach((row, i) => {
+        let statusHtml = '';
+        if (row.Status === 'RUNNING') {
+          statusHtml = `<span style="background: var(--green-bg); color: var(--green); padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">Running</span>`;
+        } else if (row.Status === 'COMPLETE') {
+          statusHtml = `<span style="background: var(--blue-light); color: var(--blue-bright); padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">Completed WO</span>`;
+        } else if (row.Status === 'END_SHIFT') {
+          statusHtml = `<span style="background: var(--orange-bg); color: var(--orange-dark); padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">End Shift</span>`;
+        } else {
+          statusHtml = `<span style="background: var(--gray-200); color: var(--gray-600); padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">${row.Status === 'CHANGE_MODEL' ? 'Change Model' : 'OFF'}</span>`;
+        }
+
+        const achievementNum = Number(row.Achievement || 0);
+        let achieveColor = 'var(--gray-900)';
+        if (achievementNum >= 100) achieveColor = 'var(--green)';
+        else if (achievementNum < 50) achieveColor = 'var(--orange-dark)';
+
+        let displayDate = '-';
+        let displayWeek = '-';
+        if (row.Date) {
+          const p = row.Date.split('-');
+          if (p.length === 3) {
+            const yr2 = p[2].substring(2);
+            displayDate = p[0] + '/' + p[1] + '/' + yr2;
+            if (row.Week) {
+              const wkNum = String(row.Week).padStart(2, '0');
+              displayWeek = wkNum + yr2;
+            }
+          }
+        }
+
+        html += `
+          <tr style="border-bottom: 1px solid var(--gray-100);">
+            <td class="text-left" style="padding: 12px 16px; color: var(--gray-600);">${i + 1}</td>
+            <td class="text-left" style="padding: 12px 16px; font-weight: 600; color: var(--navy);">${Helpers.escapeHtml(row.WONumber)}</td>
+            <td class="text-left" style="padding: 12px 16px; color: var(--gray-600);">${displayDate}</td>
+            <td class="text-left" style="padding: 12px 16px; color: var(--gray-600);">${displayWeek}</td>
+            <td class="text-left" style="padding: 12px 16px; color: var(--gray-900);">${Helpers.escapeHtml(row.ArticleName)}</td>
+            <td class="text-left" style="padding: 12px 16px; color: var(--gray-600);">${Helpers.escapeHtml(row.ArticleNumber || '-')}</td>
+            <td class="text-center" style="padding: 12px 16px; font-weight: 600; color: var(--gray-600);">${Number(row.TargetBox || 0).toLocaleString()}</td>
+            <td class="text-center" style="padding: 12px 16px; font-weight: 600; color: var(--gray-600);">${Number(row.TargetULL || 0).toLocaleString()}</td>
+            <td class="text-center" style="padding: 12px 16px; font-weight: 600; color: var(--navy);">${Number(row.ActualBox || 0).toLocaleString()}</td>
+            <td class="text-center" style="padding: 12px 16px; font-weight: 600; color: var(--navy);">${Number(row.TotalULL || 0).toLocaleString()}</td>
+            <td class="text-center" style="padding: 12px 16px; font-weight: 700; color: ${achieveColor};">${Number(row.Variance || 0).toLocaleString()}</td>
+            <td class="text-center" style="padding: 12px 16px; font-weight: 700; color: ${achieveColor};">${achievementNum}%</td>
+            <td class="text-center" style="padding: 12px 16px;">${statusHtml}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    } catch (e) {
+      console.warn('loadOverallHistory error (attempt ' + (retryCount + 1) + '):', e);
+      if (retryCount < 2) {
+        tbody.innerHTML = `<tr><td colspan="13" class="text-center text-gray-400">Memuat ulang... (${retryCount + 1}/3)</td></tr>`;
+        setTimeout(() => loadOverallHistory(retryCount + 1), 2000);
+      } else {
+        tbody.innerHTML = `
+          <tr><td colspan="12" style="padding: 24px; text-align: center;">
+            <div style="color: var(--red, #EF4444); font-weight: 600; margin-bottom: 12px;">Gagal memuat data. Periksa koneksi internet Anda.</div>
+            <button class="btn btn-primary" style="padding: 8px 20px; font-size: 13px;" onclick="loadOverallHistory()">🔄 Coba Lagi</button>
+          </td></tr>`;
+      }
+    }
+  }
+
+  function renderSummary(summary) {
+    const qtyEl = document.getElementById('hk-total-qty');
+    if (qtyEl) {
+      qtyEl.innerText = Number(summary.totalQty || 0).toLocaleString();
+    }
+  }
+</script>

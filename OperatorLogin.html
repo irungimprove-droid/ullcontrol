@@ -1,0 +1,61 @@
+<!-- OperatorLogin.html -->
+<div id="operator-login-container">
+  <div
+    style="height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; background: var(--gray-50);">
+
+    <div style="text-align: center; margin-bottom: 32px;">
+      <div
+        style="display: inline-flex; justify-content: center; align-items: center; width: 64px; height: 64px; border-radius: 16px; background: var(--navy); margin-bottom: 16px; box-shadow: 0 10px 15px -3px rgba(13, 27, 76, 0.2);">
+        <svg style="width: 36px; height: 36px; color: white;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+      </div>
+      <h1 style="color: var(--navy); font-size: 24px; font-weight: 800; margin-bottom: 8px;">OPERATOR SYSTEM</h1>
+      <p style="color: var(--gray-600); font-size: 14px;">Login untuk mengakses ULL Control</p>
+    </div>
+
+    <div class="card" style="width: 100%; max-width: 400px; padding: 32px 24px;">
+      <form id="operatorLoginForm" onsubmit="event.preventDefault(); doOperatorLogin();">
+        <div class="input-group">
+          <label class="input-label" for="operator-email">Email Operator</label>
+          <input type="email" id="operator-email" class="input-field" placeholder="Masukkan email" required autocomplete="email">
+        </div>
+
+        <div class="input-group" style="margin-bottom: 24px;">
+          <label class="input-label" for="operator-password">Password</label>
+          <input type="password" id="operator-password" class="input-field" placeholder="Masukkan password" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="padding: 14px; font-size: 16px;">Masuk ke Aplikasi</button>
+      </form>
+
+
+    </div>
+
+    <div style="margin-top: auto; padding-top: 40px; color: var(--gray-400); font-size: 12px;">
+      © 2026 ULL Control System
+    </div>
+  </div>
+</div>
+
+<script>
+  App.registerPage('operator-login', async () => {
+    return document.getElementById('operator-login-container').innerHTML;
+  });
+
+  async function doOperatorLogin() {
+    const email = document.getElementById('operator-email').value;
+    const password = document.getElementById('operator-password').value;
+    
+    try {
+      const res = await App.api('doLogin', email, password, 'OPERATOR');
+      if (res.success) {
+        App.setSession(res.user);
+        await App.init(); // Routes based on role
+      }
+    } catch (e) {
+      // Error handled by modal
+    }
+  }
+</script>

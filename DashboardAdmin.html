@@ -1,0 +1,390 @@
+<!-- DashboardAdmin.html -->
+<div id="dashboard-admin-container">
+  <!-- Dynamic Content Injected Here -->
+</div>
+
+<style>
+  @media (max-width: 768px) {
+    .da-form-grid {
+      grid-template-columns: 1fr !important;
+    }
+
+    .da-action-row {
+      flex-direction: column;
+    }
+
+    .da-action-row .btn {
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+  }
+</style>
+
+<script>
+  window.DashboardAdminState = {
+    clockInterval: null,
+    isSubmitting: false,
+    selectedWOData: null,
+    currentProduction: null
+  };
+
+  App.registerPage('dashboard-admin',
+    async () => {
+      return `
+        <div id="da-header-placeholder"></div>
+        <div id="da-running-line" style="margin-bottom: 24px;"></div>
+        <div id="da-kpi-cards"></div>
+
+        <div class="card" style="margin-bottom: 40px;">
+          <div style="font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 20px; text-transform: uppercase;">
+            PRODUCTION SETUP
+          </div>
+
+          <form id="da-form" onsubmit="event.preventDefault(); window.submitStartProduction();">
+            <div class="da-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+              <!-- Left Column -->
+              <div style="display: flex; flex-direction: column; gap: 16px;">
+                <div class="input-group">
+                  <label class="input-label" for="da-wonumber">WO Number</label>
+                  <div style="display: flex; gap: 8px;">
+                    <input type="text" id="da-wonumber" class="input-field" placeholder="Ketik NO WO" required autocomplete="off" oninput="window.resetWOSelection()" onkeypress="if(event.key === 'Enter') { event.preventDefault(); window.searchWO(); }">
+                    <button type="button" id="da-find-btn" class="btn btn-outline-primary" style="padding: 0 16px;" onclick="window.searchWO()">Cari WO</button>
+                  </div>
+                  <div id="da-wo-error" style="color: #ef4444; font-size: 12px; margin-top: 4px; display: none;"></div>
+                </div>
+
+                <div class="input-group">
+                  <label class="input-label" for="da-article-name">Article Name</label>
+                  <input type="text" id="da-article-name" class="input-field" placeholder="Otomatis terisi" disabled>
+                </div>
+
+                <div class="input-group">
+                  <label class="input-label" for="da-article-number">Article Number</label>
+                  <input type="text" id="da-article-number" class="input-field" placeholder="Otomatis terisi" disabled>
+                </div>
+              </div>
+
+              <!-- Right Column -->
+              <div style="display: flex; flex-direction: column; gap: 16px;">
+                <div class="input-group">
+                  <label class="input-label" for="da-target-box">Target Production (Box)</label>
+                  <input type="text" id="da-target-box" class="input-field" placeholder="Otomatis terisi" disabled>
+                </div>
+
+                <div class="input-group">
+                  <label class="input-label" for="da-target-ull">Estimasi Target ULL</label>
+                  <input type="text" id="da-target-ull" class="input-field" placeholder="Otomatis terisi" disabled>
+                </div>
+                
+                <div class="input-group">
+                  <label class="input-label" for="da-qty-per-ull">QTY per ULL</label>
+                  <input type="text" id="da-qty-per-ull" class="input-field" placeholder="Otomatis terisi" disabled>
+                </div>
+              </div>
+            </div>
+
+            <div class="da-action-row" style="display: flex; gap: 16px; margin-top: 24px; flex-wrap: wrap;">
+              <button type="submit" id="da-start-btn" class="btn btn-primary" style="flex: 1; min-width: 250px;" disabled>
+                <svg style="width: 16px; height: 16px; margin-right: 8px;" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                </svg>
+                Start Production
+              </button>
+            </div>
+            
+            <div style="font-size: 12px; color: var(--blue-bright); margin-top: 16px;">
+              * Setelah Start Production, data akan tampil di Running Line dan dapat diproses oleh Operator.
+            </div>
+          </form>
+        </div>
+      `;
+    },
+    async () => {
+      window.renderAdminHeader();
+      window.startAdminClock();
+      await window.fetchAndRenderAdminDashboard();
+    },
+    () => {
+      window.stopAdminClock();
+    }
+  );
+
+  App.pages['dashboard-admin'].onDataSync = function (data) {
+    if (App.state.activePage === 'dashboard-admin') {
+      window.renderAdminDashboard(data);
+    }
+  };
+
+  window.renderAdminHeader = function () {
+    Helpers.renderHeader('DASHBOARD', 'Production Setup', '<div id="da-clock-container"></div>');
+  };
+
+  window.startAdminClock = function () {
+    window.stopAdminClock();
+    window.updateAdminClock();
+    window.DashboardAdminState.clockInterval = setInterval(window.updateAdminClock, 1000);
+  };
+
+  window.stopAdminClock = function () {
+    if (window.DashboardAdminState.clockInterval) {
+      clearInterval(window.DashboardAdminState.clockInterval);
+      window.DashboardAdminState.clockInterval = null;
+    }
+  };
+
+  window.updateAdminClock = function () {
+    if (App.state.activePage !== 'dashboard-admin') return;
+    const container = document.getElementById('da-clock-container');
+    if (!container) return;
+
+    const now = new Date();
+    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+    const timeStr = [now.getHours(), now.getMinutes(), now.getSeconds()].map(v => v.toString().padStart(2, '0')).join(':');
+
+    container.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 16px; color: var(--navy); font-weight: 500; font-size: 14px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg style="width: 16px; height: 16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          ${dateStr}
+        </div>
+        <div style="color: var(--gray-200);">|</div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg style="width: 16px; height: 16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          ${timeStr}
+        </div>
+      </div>
+    `;
+  };
+
+  /**
+   * CENTRALIZED state machine for Production Setup buttons.
+   * This is the SINGLE source of truth for button enable/disable state.
+   * @param {string} status - The production status from backend ('RUNNING', or any other value for non-running)
+   * @param {boolean} [hasSelectedWO] - Whether a WO has been found/selected (only relevant when not RUNNING)
+   */
+  window.applyProductionState = function (status, hasSelectedWO) {
+    const findBtn   = document.getElementById('da-find-btn');
+    const startBtn  = document.getElementById('da-start-btn');
+    const woInput   = document.getElementById('da-wonumber');
+
+    if (!findBtn || !startBtn) return;
+
+    const isRunning = (status === 'RUNNING');
+
+    if (isRunning) {
+      // Production is active — lock everything
+      if (findBtn)  findBtn.disabled  = true;
+      if (startBtn) startBtn.disabled = true;
+      if (woInput)  woInput.disabled  = true;
+    } else {
+      // Production not active — restore interactive state
+      if (findBtn)  findBtn.disabled  = false;
+      if (woInput)  woInput.disabled  = false;
+      // Start button only enabled when a WO has been found
+      const woReady = (hasSelectedWO !== undefined) ? hasSelectedWO : Boolean(window.DashboardAdminState.selectedWOData);
+      if (startBtn) startBtn.disabled = !woReady;
+    }
+  };
+
+  /**
+   * Fetch dashboard data then render. Shows Loading overlay.
+   * Only called on initial mount.
+   */
+  window.fetchAndRenderAdminDashboard = async function () {
+    try {
+      const res = await App.api('getDashboardData');
+      App.state.currentDashboardData = res.data;
+      window.renderAdminDashboard(res.data);
+    } catch (e) {
+      console.error('fetchAndRenderAdminDashboard error:', e);
+    }
+  };
+
+  /**
+   * Pure render — does NOT call App.api. Always expects data to be provided.
+   * Safe to call from onDataSync without triggering Loading overlay.
+   */
+  window.renderAdminDashboard = function (data) {
+    if (!data) return;
+
+    const running = data.production || null;
+    window.DashboardAdminState.currentProduction = running;
+
+    const runningEl = document.getElementById('da-running-line');
+    const kpiEl = document.getElementById('da-kpi-cards');
+
+    // Always render running line (shows "Tidak Ada Produksi" card when null)
+    if (runningEl) {
+      const runningData = (running && running.Status === 'RUNNING') ? running : null;
+      runningEl.innerHTML = Helpers.renderRunningLine(runningData);
+    }
+
+    if (kpiEl) {
+      kpiEl.innerHTML = Helpers.renderKPICards(data.kpi);
+    }
+
+    if (running && running.Status === 'RUNNING') {
+      const woEl      = document.getElementById('da-wonumber');
+      const articleEl = document.getElementById('da-article-name');
+      const artNumEl  = document.getElementById('da-article-number');
+      const targetEl  = document.getElementById('da-target-box');
+      const targetULLEl = document.getElementById('da-target-ull');
+      const qtyEl     = document.getElementById('da-qty-per-ull');
+
+      if (woEl)       { woEl.value = running.WONumber || ''; }
+      if (articleEl)  articleEl.value = running.ArticleName || '';
+      if (artNumEl)   artNumEl.value  = running.ArticleNumber || '';
+      if (targetEl)   targetEl.value  = running.TargetBox ? running.TargetBox + ' Box' : '';
+      if (targetULLEl) targetULLEl.value = running.EstimatedULL ? running.EstimatedULL + ' ULL' : '';
+      if (qtyEl)      qtyEl.value     = running.QtyPerULL ? running.QtyPerULL + ' Box / ULL' : '';
+
+      // Delegate button state to centralized function
+      window.applyProductionState('RUNNING');
+    } else {
+      // Re-apply selected WO data if available (so background DataSync doesn't clear the form while admin is viewing)
+      const selected = window.DashboardAdminState.selectedWOData;
+      if (selected) {
+        const articleEl = document.getElementById('da-article-name');
+        const artNumEl  = document.getElementById('da-article-number');
+        const targetEl  = document.getElementById('da-target-box');
+        const targetULLEl = document.getElementById('da-target-ull');
+        const qtyEl     = document.getElementById('da-qty-per-ull');
+
+        if (articleEl)  articleEl.value = selected.ArticleName || '';
+        if (artNumEl)   artNumEl.value  = selected.ArticleNumber || '';
+        if (targetEl)   targetEl.value  = selected.TargetBox ? selected.TargetBox + ' Box' : '';
+        if (targetULLEl) targetULLEl.value = selected.TargetULL ? selected.TargetULL + ' ULL' : '';
+        if (qtyEl)      qtyEl.value     = selected.QtyPerULL ? selected.QtyPerULL + ' Box / ULL' : '';
+      }
+      
+      // Delegate button state to centralized function — keep existing selectedWO state
+      window.applyProductionState('OFF');
+    }
+  };
+
+  window.resetWOSelection = function () {
+    window.DashboardAdminState.selectedWOData = null;
+
+    ['da-article-name', 'da-article-number', 'da-target-box', 'da-target-ull', 'da-qty-per-ull'].forEach(function (id) {
+      const field = document.getElementById(id);
+      if (field) field.value = '';
+    });
+
+    const errorEl = document.getElementById('da-wo-error');
+    if (errorEl) errorEl.style.display = 'none';
+
+    // Update button state: no WO selected, not submitting
+    window.applyProductionState('OFF', false);
+  };
+
+  window.searchWO = async function () {
+    const input   = document.getElementById('da-wonumber');
+    const errorEl = document.getElementById('da-wo-error');
+
+    if (!input || !input.value.trim()) return;
+
+    // Guard: do not allow search if production is currently RUNNING
+    const currentProd = window.DashboardAdminState.currentProduction;
+    if (currentProd && currentProd.Status === 'RUNNING') return;
+
+    const woNumber = input.value.trim();
+    window.resetWOSelection();
+
+    Loading.show();
+    try {
+      const res = await App.api('searchWO', woNumber);
+      if (res.success && res.data) {
+        const wo = res.data;
+        window.DashboardAdminState.selectedWOData = wo;
+
+        document.getElementById('da-article-name').value   = wo.articleName;
+        document.getElementById('da-article-number').value = wo.articleNumber;
+
+        let remainingBox = wo.targetBox - wo.actualBox;
+        if (remainingBox < 0) remainingBox = 0;
+        let remainingULL = 0;
+        if (wo.qtyPerULL > 0) remainingULL = Math.ceil(remainingBox / wo.qtyPerULL);
+
+        if (wo.actualBox > 0) {
+          document.getElementById('da-target-box').value = remainingBox + ' Box (Sisa dari ' + wo.targetBox + ')';
+          document.getElementById('da-target-ull').value = remainingULL + ' ULL';
+        } else {
+          document.getElementById('da-target-box').value = wo.targetBox + ' Box';
+          document.getElementById('da-target-ull').value = wo.targetULL + ' ULL';
+        }
+
+        document.getElementById('da-qty-per-ull').value = wo.qtyPerULL + ' Box / ULL';
+
+        // Enable Start button only if production is NOT running
+        window.applyProductionState('OFF', true);
+      } else {
+        errorEl.innerHTML = `WO belum terdaftar di sistem. <a href="#" onclick="App.navigate('wo-registration'); return false;">Registrasi WO terlebih dahulu</a>.`;
+        errorEl.style.display = 'block';
+      }
+    } catch (e) {
+      errorEl.innerText = 'Gagal mencari WO. Silakan coba lagi.';
+      errorEl.style.display = 'block';
+    } finally {
+      Loading.hide();
+    }
+  };
+
+  window.submitStartProduction = async function () {
+    const wo = window.DashboardAdminState.selectedWOData;
+
+    if (!wo) {
+      Toast.show('Silakan cari dan pilih WO terlebih dahulu.', 'warning');
+      return;
+    }
+
+    // Prevent double-submit via JS flag
+    if (window.DashboardAdminState.isSubmitting) return;
+
+    window.DashboardAdminState.isSubmitting = true;
+
+    const startBtn = document.getElementById('da-start-btn');
+    const findBtn  = document.getElementById('da-find-btn');
+    const originalStartHTML = startBtn ? startBtn.innerHTML : '';
+
+    // Immediately lock both buttons to prevent any re-trigger
+    if (startBtn) { startBtn.innerHTML = 'Memproses...'; startBtn.disabled = true; }
+    if (findBtn)  findBtn.disabled = true;
+
+    try {
+      const requestId = App.generateRequestId();
+      const res = await App.api('startProduction', requestId, { woId: wo.id });
+
+      if (res.success) {
+        Toast.show('Produksi berhasil dimulai', 'success');
+        document.getElementById('da-wonumber').value = '';
+        window.DashboardAdminState.selectedWOData = null;
+        // Fetch latest state from backend — this will call renderAdminDashboard
+        // which will call applyProductionState('RUNNING') keeping buttons locked.
+        await window.fetchAndRenderAdminDashboard();
+      } else {
+        // Backend says failed — re-check actual production state before re-enabling
+        Toast.show(res.message || 'Gagal memulai produksi', 'error');
+        await window.fetchAndRenderAdminDashboard();
+      }
+    } catch (e) {
+      // On error, re-fetch actual state from backend rather than blindly re-enabling
+      Toast.show(e.message || 'Terjadi kesalahan', 'error');
+      try {
+        await window.fetchAndRenderAdminDashboard();
+      } catch (_) {
+        // If re-fetch also fails, restore button to pre-submit state safely
+        if (startBtn) { startBtn.innerHTML = originalStartHTML; }
+        window.applyProductionState('OFF', Boolean(window.DashboardAdminState.selectedWOData));
+      }
+    } finally {
+      window.DashboardAdminState.isSubmitting = false;
+    }
+  };
+</script>

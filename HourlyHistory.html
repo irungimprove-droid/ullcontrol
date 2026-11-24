@@ -1,0 +1,158 @@
+<!-- HourlyHistory.html -->
+<div id="hourly-history-container">
+  <div id="hh-header"></div>
+
+  <div
+    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+      <svg style="width: 24px; height: 24px; color: var(--navy); flex-shrink: 0;" fill="none" viewBox="0 0 24 24"
+        stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <div
+        style="font-size: 16px; font-weight: 700; color: var(--navy); text-transform: uppercase; word-break: break-word;">
+        DETAIL PRODUKSI HARI INI
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="hh-filter-grid" style="display: flex; gap: 16px; flex-wrap: wrap; align-items: end;">
+      <div style="flex: 1; min-width: 180px;">
+        <label class="input-label" style="font-size: 12px;">Tanggal</label>
+        <input type="date" id="hh-date" class="input-field" onchange="loadHourlyHistory()">
+      </div>
+      <div style="flex: 1; min-width: 220px;">
+        <label class="input-label" style="font-size: 12px;">WO Number / Article</label>
+        <input type="text" id="hh-search" class="input-field" placeholder="Cari WO / Artikel..."
+          onkeydown="if(event.key === 'Enter') loadHourlyHistory()">
+      </div>
+      <button class="btn btn-primary" style="font-size: 14px; padding: 12px 24px;" onclick="loadHourlyHistory()">
+        <svg style="width: 16px; height: 16px; margin-right: 8px;" fill="none" viewBox="0 0 24 24"
+          stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        Filter
+      </button>
+    </div>
+  </div>
+
+
+  <div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--gray-200); margin-bottom: 40px;">
+    <div class="table-responsive" style="overflow-x: auto;">
+      <table style="width: 100%; min-width: 800px; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--navy); color: white;">
+            <th class="text-left" style="padding: 12px 16px;">NO</th>
+            <th class="text-left" style="padding: 12px 16px;">WO NUMBER</th>
+            <th class="text-left" style="padding: 12px 16px;">ARTICLE NUMBER</th>
+            <th class="text-left" style="padding: 12px 16px;">ARTICLE NAME</th>
+            <th class="text-center" style="padding: 12px 16px;">QTY BOX</th>
+            <th class="text-center" style="padding: 12px 16px;">WAKTU</th>
+          </tr>
+        </thead>
+        <tbody id="hh-table-body"></tbody>
+      </table>
+    </div>
+
+    <div id="hh-empty-state" class="hidden" style="padding: 40px; text-align: center; color: var(--gray-400);">
+      <svg style="width: 48px; height: 48px; margin: 0 auto 16px;" fill="none" viewBox="0 0 24 24"
+        stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+      </svg>
+      <div style="font-size: 16px; font-weight: 500;">Belum ada data produksi.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  App.registerPage('hourly-history',
+    async () => {
+      // Set default date to today
+      setTimeout(() => {
+        const today = new Date().toLocaleDateString('en-CA');
+        if (document.getElementById('hh-date')) {
+          document.getElementById('hh-date').value = today;
+        }
+      }, 0);
+      return document.getElementById('hourly-history-container').innerHTML;
+    },
+    async () => {
+      const role = App.state.user ? App.state.user.role : '';
+      const title = role === 'ADMIN' ? 'DASHBOARD' : 'HOURLY HISTORY';
+      const subtitle = role === 'ADMIN' ? 'History Harian' : 'Detail Produksi Hari Ini';
+      document.getElementById('hh-header').innerHTML = Helpers.renderHeader(title, subtitle);
+
+      await loadHourlyHistory();
+    }
+  );
+
+  async function loadHourlyHistory() {
+    const tbody = document.getElementById('hh-table-body');
+    const emptyState = document.getElementById('hh-empty-state');
+    const dateStr = document.getElementById('hh-date').value;
+    const search = document.getElementById('hh-search').value.trim();
+
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-gray-400">Loading...</td></tr>';
+    emptyState.classList.add('hidden');
+
+    try {
+      const res = await App.api('getDailyHistory', dateStr, search);
+
+      const groups = Array.isArray(res.data) ? res.data : [];
+
+      if (groups.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+
+        let html = '';
+        let rowNum = 0;
+        groups.forEach(group => {
+          html += `
+            <tr style="background: var(--navy); color: white;">
+              <td colspan="6" style="padding: 10px 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <svg style="width: 16px; height: 16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span style="font-weight: 700; font-size: 14px; letter-spacing: 0.5px;">${Helpers.escapeHtml(group.Period)}</span>
+                  </div>
+                  <div style="display: flex; gap: 16px; font-size: 12px;">
+                    <span>ULL: <strong>${group.totalULL}</strong></span>
+                    <span>QTY: <strong>${group.totalQtyBox}</strong></span>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+
+          group.items.forEach(item => {
+            rowNum++;
+            html += `
+              <tr style="border-bottom: 1px solid var(--gray-100); ${rowNum % 2 === 0 ? 'background: var(--gray-50);' : ''}">
+                <td class="text-left" style="padding: 8px 16px; color: var(--gray-500); font-size: 12px;">${rowNum}</td>
+                <td class="text-left" style="padding: 8px 16px; font-weight: 600; color: var(--navy); font-size: 13px;">${Helpers.escapeHtml(item.WONumber || '-')}</td>
+                <td class="text-left" style="padding: 8px 16px; color: var(--gray-600); font-size: 13px;">${Helpers.escapeHtml(item.ArticleNumber || '-')}</td>
+                <td class="text-left" style="padding: 8px 16px; color: var(--gray-900); font-size: 13px;">${Helpers.escapeHtml(item.ArticleName || '-')}</td>
+                <td class="text-center" style="padding: 8px 16px; font-weight: 600; font-size: 13px;">${item.QtyBox}</td>
+                <td class="text-center" style="padding: 8px 16px;">
+                  <div style="background: var(--blue-light); color: var(--navy); padding: 3px 10px; border-radius: 4px; display: inline-block; font-size: 11px; font-weight: 600;">
+                    ${Helpers.escapeHtml(item.Time || '-')}
+                  </div>
+                </td>
+              </tr>`;
+          });
+        });
+
+        tbody.innerHTML = html;
+      }
+    } catch (e) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-red">Gagal memuat data</td></tr>';
+    }
+  }
+</script>

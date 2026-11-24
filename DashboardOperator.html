@@ -1,0 +1,824 @@
+<!-- DashboardOperator.html -->
+<div id="dashboard-operator-container">
+  <div id="page-dashboard-operator">
+
+    <!-- ══════════════════════════════════════════
+       TOP BAR: Title + Est Target ULL
+       ══════════════════════════════════════════ -->
+    <div class="do-topbar">
+      <div class="do-topbar-left">
+        <div class="do-menu-btn" onclick="Sidebar.toggle()">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </div>
+        <div class="do-title">REG ULL<br>Process</div>
+      </div>
+      <div class="do-est-target-card">
+        <div class="do-est-target-label">Est Target ULL</div>
+        <div id="do-est-target" class="do-est-target-val">0</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+       1. PROGRESS BAR — 1:1 match
+       ══════════════════════════════════════════ -->
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <div id="do-progress-bar-section" class="do-progress-strip">
+        <div class="do-progress-track">
+          <div id="do-progress-fill" class="do-progress-fill"></div>
+        </div>
+        <span id="do-progress-pct" class="do-progress-pct">0%</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; padding: 0 4px; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <div id="do-status-dot" style="width: 6px; height: 6px; border-radius: 50%; background: #9CA3AF;"></div>
+          <span id="do-status-label" style="font-size: 11px; font-weight: 600; color: var(--gray-600);">TIDAK ADA PRODUKSI</span>
+        </div>
+        <span id="do-progress-label" style="font-size: 11px; font-weight: 600; color: var(--gray-600);">0 / 0 Box</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+       DATE TIME
+       ══════════════════════════════════════════ -->
+    <div class="do-datetime-row">
+      <div id="do-date" class="do-date"></div>
+      <div id="do-time" class="do-time"></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+       CONTENT AREA — overlay target untuk "NOT IN PRODUCTION"
+       ══════════════════════════════════════════ -->
+    <div id="do-content-area" class="do-content-area">
+
+      <!-- 2. STATS GRID compact 2×2 -->
+      <div class="do-stats-grid">
+
+        <!-- STOCK -->
+        <div class="card do-stat-card">
+          <div class="do-stat-header">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+            <span>STOCK</span>
+          </div>
+          <div id="do-stock-val" class="do-stat-val">0/0</div>
+          <div class="do-stat-sub">Jumlah ULL yg ada / Total ULL<br>yang sudah ditambahkan</div>
+        </div>
+
+        <!-- Done Prcs/Hr -->
+        <div class="card do-stat-card">
+          <div class="do-stat-header">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Done Prcs/Hr</span>
+          </div>
+          <div id="do-done-hour-val" class="do-stat-val">0</div>
+        </div>
+
+        <!-- TODAY'S QTY -->
+        <div class="card do-stat-card">
+          <div class="do-stat-header">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <span>TODAY'S QTY</span>
+          </div>
+          <div id="do-today-qty-val" class="do-stat-val">0</div>
+        </div>
+
+        <!-- QTY/HOUR -->
+        <div class="card do-stat-card">
+          <div class="do-stat-header">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>QTY/HOUR</span>
+            <!-- copy icon — touch target via inline onclick -->
+            <div class="do-copy-btn" onclick="doCopyText('do-qty-hour-val')">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </div>
+          </div>
+          <div id="do-qty-hour-val" class="do-stat-val">0</div>
+        </div>
+
+      </div><!-- /do-stats-grid -->
+
+      <!-- 3. WO INFO — compact -->
+      <div class="card do-wo-card">
+        <!-- WO Number row -->
+        <div class="do-wo-row">
+          <div class="do-wo-row-content">
+            <div class="do-wo-row-label">WO Number</div>
+            <div id="do-wo" class="do-wo-row-val"></div>
+          </div>
+          <div class="do-copy-btn" onclick="doCopyText('do-wo')">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </div>
+        </div>
+        <div class="do-wo-divider"></div>
+        <!-- Article Number row -->
+        <div class="do-wo-row">
+          <div class="do-wo-row-content">
+            <div class="do-wo-row-label">Article Number</div>
+            <div id="do-art-num" class="do-wo-row-val"></div>
+          </div>
+        </div>
+        <div class="do-wo-divider"></div>
+        <!-- Article Name row -->
+        <div class="do-wo-row">
+          <div class="do-wo-row-content">
+            <div class="do-wo-row-label">Article Name</div>
+            <div id="do-art-name" class="do-wo-row-val"></div>
+          </div>
+        </div>
+      </div><!-- /do-wo-card -->
+
+      <!-- 4 & 5. COUNTER + PROCESS ULL — area terbesar, paling penting -->
+      <div class="do-action-zone">
+        <!-- Counter row: − | angka | + -->
+        <div class="do-counter-row">
+          <button class="btn btn-primary do-counter-btn" onclick="doDecrement()" touch-action="manipulation">−</button>
+          <div id="do-counter" class="do-counter-display">0</div>
+          <button class="btn btn-primary do-counter-btn" onclick="doIncrement()" touch-action="manipulation">+</button>
+        </div>
+        <!-- PROCESS ULL button -->
+        <button class="btn btn-primary do-process-btn" onclick="doProcessULL()" touch-action="manipulation">
+        PROSES ULL
+      </button>
+      </div><!-- /do-action-zone -->
+
+    </div><!-- /do-content-area -->
+
+  </div><!-- /page-dashboard-operator -->
+</div><!-- /dashboard-operator-container -->
+
+<style>
+  /* ============================================================
+     DashboardOperator — Full-viewport, no-scroll mobile layout
+     ============================================================ */
+
+  /* ── Override Global Body HANYA saat operator aktif ── */
+  body.do-page-active {
+    height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+  }
+
+  body.do-page-active #page-content {
+    flex: 1;
+    min-height: 0;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Override Footer styling HANYA saat operator aktif agar tidak ada gap besar */
+  body.do-page-active #footer-container>div {
+    margin-top: 0 !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    border-top: none !important;
+  }
+
+  /* Container wrapper harus fill tinggi #page-content */
+  body.do-page-active #dashboard-operator-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* ── Root page layout — flex column, fill 100% tinggi container ── */
+  #page-dashboard-operator {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px 0 12px;
+    /* Margin konsisten 12px kiri/kanan */
+    overflow: hidden;
+  }
+
+  /* Semua section yang ukurannya tetap: flex-shrink:0 */
+  .do-topbar,
+  .do-progress-strip,
+  .do-datetime-row {
+    flex-shrink: 0;
+  }
+
+  /* ── Top Bar ── */
+  .do-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .do-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .do-menu-btn {
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .do-menu-btn svg {
+    width: 24px;
+    height: 24px;
+    color: var(--navy);
+  }
+
+  .do-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--navy-dark);
+    line-height: 1.2;
+  }
+
+  .do-est-target-card {
+    background: white;
+    border: 1px solid var(--blue-light);
+    border-radius: 8px;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .do-est-target-label {
+    font-size: 9px;
+    font-weight: 600;
+    background: var(--blue-accent);
+    color: white;
+    padding: 3px 10px;
+  }
+
+  .do-est-target-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--blue-accent);
+    padding: 2px 10px 3px;
+  }
+
+  /* ── 1. Progress Bar — 1:1 match ── */
+  .do-progress-strip {
+    background: var(--navy-dark);
+    border-radius: 8px;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .do-progress-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .do-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--red);
+    /* Match screenshot */
+    border-radius: 999px;
+    transition: width 0.6s ease;
+  }
+
+  .do-progress-pct {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--red);
+  }
+
+  .do-progress-label-hidden {
+    display: none;
+  }
+
+  /* ── DateTime row ── */
+  .do-datetime-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+  }
+
+  .do-date {
+    font-size: 10px;
+    color: var(--gray-600);
+    font-weight: 500;
+  }
+
+  .do-time {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gray-900);
+  }
+
+  /* ── Content area — flex:1 agar mengisi sisa tinggi ── */
+  .do-content-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    /* Stack dari atas, jangan space-evenly */
+    gap: 12px;
+    /* Target jarak antar card 10-16px */
+    overflow: hidden;
+  }
+
+  /* ── 2. Stats grid — redistribute space ── */
+  .do-stats-grid {
+    flex-shrink: 0;
+    /* Hindari stretch berlebihan, gunakan space-evenly */
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    /* Compact */
+  }
+
+  .do-stat-card {
+    margin-bottom: 0 !important;
+    padding: 8px 12px !important;
+    /* Compact namun lega */
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    /* Compact */
+    border-radius: 8px;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    height: 100%;
+    background: #ffffff;
+  }
+
+  .do-stat-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #4B5563;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .do-stat-header svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    color: var(--navy-dark);
+  }
+
+  .do-stat-header span {
+    flex: 1;
+  }
+
+  .do-stat-val {
+    font-size: 20px;
+    /* Proporsional */
+    font-weight: 800;
+    color: var(--navy-dark);
+    line-height: 1;
+  }
+
+  .do-stat-sub {
+    font-size: 9px;
+    color: var(--gray-500);
+    line-height: 1.3;
+    margin-top: -2px;
+  }
+
+  .do-copy-btn {
+    color: var(--blue-bright);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 2px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .do-copy-btn svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+  }
+
+  /* ── 3. WO Info card — compact ── */
+  .do-wo-card {
+    flex-shrink: 0;
+    /* Tinggi disesuaikan dengan konten */
+    margin-bottom: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+  }
+
+  .do-wo-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    /* Compact padding */
+    gap: 6px;
+  }
+
+  .do-wo-row-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .do-wo-row-label {
+    font-size: 10px;
+    /* Proporsional */
+    color: var(--gray-500);
+    font-weight: 500;
+  }
+
+  .do-wo-row-val {
+    font-size: 15px;
+    /* Compact tapi jelas */
+    font-weight: 800;
+    color: var(--navy-dark);
+    word-break: break-word;
+    line-height: 1.1;
+  }
+
+  .do-wo-divider {
+    flex-shrink: 0;
+    height: 1px;
+    background: var(--gray-100);
+    margin: 0 10px;
+  }
+
+  /* ── 4 & 5. Action zone — compact tapi besar ── */
+  .do-action-zone {
+    flex-grow: 1;
+    /* Mengisi sisa ruang kosong vertikal hingga menyentuh footer */
+    flex-shrink: 0;
+    background: #EBF1FC;
+    border-radius: 12px;
+    padding: 16px;
+    /* Tambah sedikit padding agar seimbang saat direntangkan */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    /* Konten akan tetap berada di tengah vertikal kotak biru */
+    align-items: stretch;
+    gap: 16px;
+    /* Gap sedikit dilebarkan agar proporsional */
+  }
+
+  .do-counter-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .do-counter-btn {
+    width: 64px !important;
+    /* Besar tapi tidak boros tinggi */
+    height: 64px !important;
+    font-size: 32px !important;
+    border-radius: 12px !important;
+    background-color: var(--navy-dark) !important;
+    color: white !important;
+    border: none !important;
+    flex-shrink: 0;
+    line-height: 0;
+    touch-action: manipulation;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+
+  .do-counter-display {
+    font-size: 48px;
+    /* Lebih proporsional */
+    font-weight: 800;
+    color: var(--navy-dark);
+    min-width: 60px;
+    text-align: center;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .do-process-btn {
+    width: 100% !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    padding: 12px 16px !important;
+    border-radius: 10px !important;
+    background-color: var(--navy-dark) !important;
+    color: white !important;
+    border: none !important;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    touch-action: manipulation;
+    flex-shrink: 0;
+  }
+
+  /* ── Responsive scale-down pada HP sangat kecil (< 600px tinggi) ── */
+  @media (max-height: 600px) {
+    .do-content-area {
+      justify-content: flex-start;
+      gap: 6px;
+    }
+
+    .do-stats-grid {
+      gap: 4px;
+    }
+
+    .do-stat-card {
+      padding: 6px 8px !important;
+    }
+
+    .do-wo-row {
+      padding: 4px 10px;
+    }
+
+    .do-counter-btn {
+      width: 52px !important;
+      height: 52px !important;
+      font-size: 26px !important;
+    }
+
+    .do-counter-display {
+      font-size: 38px;
+      min-width: 50px;
+    }
+
+    .do-process-btn {
+      padding: 10px 16px !important;
+      font-size: 14px !important;
+    }
+
+    .do-action-zone {
+      gap: 8px;
+      padding: 10px;
+    }
+
+    .do-counter-row {
+      gap: 16px;
+    }
+  }
+
+  /* ── Pada layar lebar (tablet+), layout kembali normal/scrollable ── */
+  @media (min-width: 768px) {
+    body.do-page-active #page-content {
+      overflow: auto;
+      padding: 16px 16px 80px !important;
+    }
+
+    body.do-page-active #footer-container>div {
+      margin-top: 24px !important;
+    }
+
+    body.do-page-active #dashboard-operator-container {
+      height: auto;
+    }
+
+    #page-dashboard-operator {
+      height: auto;
+      flex: none;
+      overflow: visible;
+      padding: 10px;
+    }
+
+    .do-content-area {
+      flex: none;
+      overflow: visible;
+    }
+
+    .do-action-zone {
+      flex: none;
+    }
+  }
+</style>
+<script>
+  App.registerPage('dashboard-operator', async () => {
+    return document.getElementById('dashboard-operator-container').innerHTML;
+  }, async () => {
+    // Aktifkan layout full-viewport no-scroll khusus halaman ini
+    document.body.classList.add('do-page-active');
+    doStartClocks();
+    await doLoadData();
+  }, () => {
+    // Lepas class saat berpindah halaman agar halaman lain tidak terpengaruh
+    document.body.classList.remove('do-page-active');
+    doStopClocks();
+  });
+
+  App.pages['dashboard-operator'].onDataSync = function() {
+    doLoadData();
+  };
+
+  let _doCounter = 0;
+  let _doMaxStock = 0;
+  let _doIsProcessing = false;
+  let _doClockInterval = null;
+
+  function doStartClocks() {
+    doUpdateClock();
+    if (!_doClockInterval) {
+      _doClockInterval = setInterval(doUpdateClock, 1000);
+    }
+  }
+
+  function doStopClocks() {
+    if (_doClockInterval) {
+      clearInterval(_doClockInterval);
+      _doClockInterval = null;
+    }
+  }
+
+  function doUpdateClock() {
+    if (App.state.activePage !== 'dashboard-operator') return;
+    const now = new Date();
+    const days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const dateEl = document.getElementById('do-date');
+    const timeEl = document.getElementById('do-time');
+    if (dateEl) dateEl.innerText = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+    if (timeEl) timeEl.innerText = [now.getHours(), now.getMinutes(), now.getSeconds()].map(v => v.toString().padStart(2,'0')).join(':');
+  }
+
+  async function doLoadData() {
+    try {
+      const res = await App.callServer('getRegularProcessData', App.state.token);
+      if (!res) return;
+      doRenderData(res);
+    } catch(e) {
+      console.error('doLoadData error', e);
+    }
+  }
+
+  function doRenderData(data) {
+    const p = data.production;
+
+    // --- Progress bar section ---
+    const dotEl = document.getElementById('do-status-dot');
+    const labelEl = document.getElementById('do-status-label');
+    const pctEl = document.getElementById('do-progress-pct');
+    const fillEl = document.getElementById('do-progress-fill');
+    const progressLabelEl = document.getElementById('do-progress-label');
+
+    if (!p || p.Status !== 'RUNNING') {
+      _doMaxStock = 0;
+      _doCounter = 0;
+      doUpdateCounterDisplay();
+
+      if (dotEl) dotEl.style.background = '#9CA3AF';
+      if (labelEl) { labelEl.innerText = 'TIDAK ADA PRODUKSI'; labelEl.style.color = '#9CA3AF'; }
+      if (pctEl) pctEl.innerText = '-';
+      if (fillEl) { fillEl.style.width = '0%'; fillEl.style.background = '#9CA3AF'; }
+      if (progressLabelEl) progressLabelEl.innerText = '0 / 0 Box';
+
+      if (typeof Helpers !== 'undefined') Helpers.showNotInProductionOverlay('do-content-area');
+      return;
+    }
+
+    if (typeof Helpers !== 'undefined') Helpers.removeNotInProductionOverlay('do-content-area');
+
+    // Bug 6 Fix: Pisahkan progress bar Operator (sesi ini) vs data kumulatif WO_MASTER.
+    // SessionTargetBox/SessionTotalQtyBox = data dari PRODUCTION_RUN row yang aktif saat ini.
+    // Ini memastikan progress bar Operator menunjukkan progres sesi baru dari 0,
+    // bukan akumulasi dari semua sesi WO sebelumnya.
+    const sessionTarget = p.SessionTargetBox || p.TargetBox || 0;
+    const sessionActual = p.SessionTotalQtyBox || 0;
+    const pct = sessionTarget > 0 ? Math.min((sessionActual / sessionTarget) * 100, 100) : 0;
+    const pctDisplay = Number.isInteger(pct) ? pct : pct.toFixed(1);
+
+    let barColor = '#EF4444'; // red < 40%
+    if (pct >= 90) barColor = '#10B981';       // green
+    else if (pct >= 70) barColor = '#3B82F6';  // blue
+    else if (pct >= 40) barColor = '#F97316';  // orange
+
+    if (dotEl) dotEl.style.background = '#10B981';
+    if (labelEl) { labelEl.innerText = `RUNNING \u2022 ${p.ArticleName || ''}`; labelEl.style.color = '#10B981'; }
+    if (pctEl) { pctEl.innerText = `${pctDisplay}%`; pctEl.style.color = barColor; }
+    if (fillEl) { fillEl.style.width = `${pct}%`; fillEl.style.background = barColor; }
+    if (progressLabelEl) progressLabelEl.innerText = `${sessionActual.toLocaleString('id-ID')} / ${sessionTarget.toLocaleString('id-ID')} Box`;
+
+    // Est target ULL — gunakan EstimatedULL dari sesi (bukan kumulatif)
+    const estEl = document.getElementById('do-est-target');
+    if (estEl) estEl.innerText = p.SessionEstimatedULL || p.EstimatedULL || 0;
+
+    // Stock card — stock saat ini dari PRODUCTION_RUN sesi aktif
+    const stock = p.StockULL || 0;
+    // TotalQtyULL sesi ini (bukan kumulatif dari WO_MASTER)
+    const sessionProcessed = p.SessionTotalQtyULL || 0;
+    const stockEl = document.getElementById('do-stock-val');
+    if (stockEl) stockEl.innerText = `${stock}/${sessionProcessed}`;
+    _doMaxStock = stock;
+
+    const doneEl = document.getElementById('do-done-hour-val');
+    const todayEl = document.getElementById('do-today-qty-val');
+    const qtyHrEl = document.getElementById('do-qty-hour-val');
+    if (doneEl) doneEl.innerText = data.doneProcessHour || 0;
+    if (todayEl) todayEl.innerText = data.todayQtyBox || 0;
+    if (qtyHrEl) qtyHrEl.innerText = data.qtyHour || 0;
+
+    const woEl = document.getElementById('do-wo');
+    const artNumEl = document.getElementById('do-art-num');
+    const artNameEl = document.getElementById('do-art-name');
+    if (woEl) woEl.innerText = p.WONumber || '';
+    if (artNumEl) artNumEl.innerText = p.ArticleNumber || '';
+    if (artNameEl) artNameEl.innerText = p.ArticleName || '';
+
+    // Pastikan counter tidak melebihi stock yang tersedia
+    if (_doCounter > _doMaxStock) {
+      _doCounter = _doMaxStock;
+      doUpdateCounterDisplay();
+    }
+  }
+
+  function doIncrement() {
+    if (_doCounter < _doMaxStock) { _doCounter++; doUpdateCounterDisplay(); }
+  }
+
+  function doDecrement() {
+    if (_doCounter > 0) { _doCounter--; doUpdateCounterDisplay(); }
+  }
+
+  function doUpdateCounterDisplay() {
+    const el = document.getElementById('do-counter');
+    if (el) el.innerText = _doCounter;
+  }
+
+  function doCopyText(id) {
+    const el = document.getElementById(id);
+    const text = el ? el.innerText : '';
+    if (!text) return;
+    navigator.clipboard.writeText(text)
+      .then(() => Toast.show('Berhasil disalin: ' + text, 'success'))
+      .catch(() => Toast.show('Gagal menyalin teks.', 'error'));
+  }
+
+  function doProcessULL() {
+    if (_doIsProcessing) return;
+    if (_doCounter <= 0) {
+      AlertModal.show({ type: 'error', title: 'Gagal', message: 'Jumlah ULL harus lebih dari 0' });
+      return;
+    }
+    const qtyToProcess = _doCounter;
+    Modal.show({
+      title: 'Process ULL',
+      message: `Apakah Anda yakin ingin memproses ${qtyToProcess} ULL?`,
+      confirmText: 'Proses',
+      onCancel: () => { _doIsProcessing = false; },
+      onConfirm: async () => {
+        if (_doIsProcessing) return;
+        _doIsProcessing = true;
+        Loading.show();
+        try {
+          const reqId = App.generateRequestId();
+          const result = await App.callServer('processULL', App.state.token, reqId, { qty: qtyToProcess });
+          if (!result || !result.success) {
+            AlertModal.show({ type: 'error', title: 'Proses Gagal', message: (result && result.message) || 'Gagal memproses ULL.' });
+            return;
+          }
+          _doCounter = 0;
+          doUpdateCounterDisplay();
+          await doLoadData();
+          AlertModal.show({ type: 'success', title: 'Berhasil!', message: `${qtyToProcess} ULL berhasil diproses.\nStock telah dikurangi dan data produksi diperbarui.` });
+        } catch(e) {
+          AlertModal.show({ type: 'error', title: 'Error', message: e.message || 'Terjadi kesalahan.' });
+        } finally {
+          _doIsProcessing = false;
+          Loading.hide();
+        }
+      }
+    });
+  }
+</script>

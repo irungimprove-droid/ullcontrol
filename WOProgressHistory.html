@@ -1,0 +1,203 @@
+<!-- WOProgressHistory.html -->
+<div id="woprogress-history-container">
+
+  <div class="card" style="margin-bottom: 20px;">
+    <div class="wph-filter-grid" style="display: flex; gap: 16px; flex-wrap: wrap; align-items: end;">
+      <div style="flex: 1; min-width: 220px;">
+        <label class="input-label" style="font-size: 12px;">Pencarian</label>
+        <input type="text" id="wph-search" class="input-field" placeholder="Cari WO / Article Name / Number..."
+          onkeydown="if(event.key === 'Enter') loadWOHistory(1)">
+      </div>
+      <button class="btn btn-primary" style="padding: 12px 20px;" onclick="loadWOHistory(1)">
+        <svg style="width: 16px; height: 16px; margin-right: 8px;" fill="none" viewBox="0 0 24 24"
+          stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        Filter WO
+      </button>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--gray-200); margin-bottom: 40px;">
+    <div class="table-responsive" style="overflow-x: auto;">
+      <table style="width: 100%; min-width: 1100px; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--navy); color: white;">
+            <th class="text-left" style="padding: 12px 16px;">NO</th>
+            <th class="text-left" style="padding: 12px 16px;">WO NUMBER</th>
+            <th class="text-left" style="padding: 12px 16px;">ARTICLE NAME</th>
+            <th class="text-left" style="padding: 12px 16px;">ARTICLE NUMBER</th>
+            <th class="text-center" style="padding: 12px 16px;">TARGET BOX</th>
+            <th class="text-center" style="padding: 12px 16px;">TARGET ULL<br>(est)</th>
+            <th class="text-center" style="padding: 12px 16px;">ACTUAL BOX</th>
+            <th class="text-center" style="padding: 12px 16px;">TOTAL ULL</th>
+            <th class="text-left" style="padding: 12px 16px; min-width: 120px;">PROGRESS (%)</th>
+            <th class="text-center" style="padding: 12px 16px;">VARIANCE</th>
+            <th class="text-center" style="padding: 12px 16px;">STATUS</th>
+          </tr>
+        </thead>
+        <tbody id="wph-table-body"></tbody>
+      </table>
+    </div>
+
+    <div id="wph-empty-state" class="hidden" style="padding: 40px; text-align: center; color: var(--gray-400);">
+      <div style="font-size: 16px; font-weight: 500;">Data WO tidak ditemukan.</div>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px;">
+    <button class="btn btn-secondary" style="width: auto; padding: 10px 20px;" id="wph-prev"
+      onclick="loadWOHistory(window._wphPage - 1)">Previous</button>
+    <span id="wph-page-info" style="font-size: 13px; font-weight: 700; color: var(--gray-600);">Page 1</span>
+    <button class="btn btn-secondary" style="width: auto; padding: 10px 20px;" id="wph-next"
+      onclick="loadWOHistory(window._wphPage + 1)">Next</button>
+  </div>
+</div>
+
+<style>
+  @media (max-width: 768px) {
+    .wph-filter-grid {
+      flex-direction: column;
+      align-items: stretch !important;
+    }
+  }
+</style>
+
+<script>
+  App.registerPage('wo-progress',
+    async () => {
+      return document.getElementById('woprogress-history-container').innerHTML;
+    },
+    async () => {
+      const role = App.state.user ? App.state.user.role : '';
+      const title = role === 'ADMIN' ? 'DASHBOARD' : 'HISTORY WO';
+      const subtitle = role === 'ADMIN' ? 'WO Progress History' : 'Rekapitulasi Progress WO';
+      Helpers.renderHeader(title, subtitle);
+      document.getElementById('wph-search').value = '';
+      window._wphPage = 1;
+      await loadWOHistory(1);
+    }
+  );
+
+  // Auto-refresh saat ada pembaruan data dari polling
+  App.pages['wo-progress'].onDataSync = function () {
+    if (document.getElementById('wph-table-body')) {
+      loadWOHistory(window._wphPage || 1);
+    }
+  };
+
+  async function loadWOHistory(page, _retryCount) {
+    if (page < 1) return;
+    window._wphPage = page;
+    const retryCount = _retryCount || 0;
+    const search = (document.getElementById('wph-search') || {}).value || '';
+    const tbody = document.getElementById('wph-table-body');
+    const emptyState = document.getElementById('wph-empty-state');
+    if (!tbody) return;
+
+    if (retryCount === 0) {
+      tbody.innerHTML = '<tr><td colspan="11" class="text-center text-gray-400" style="padding: 24px;">Loading...</td></tr>';
+      emptyState.classList.add('hidden');
+    }
+
+    if (!App.state.token) {
+      App.forceLogout('Sesi berakhir. Silakan login ulang.');
+      return;
+    }
+
+    try {
+      const res = await App.apiSilent('getWOHistory', page, 50, search.trim());
+
+      if (!res || !res.success) {
+        throw new Error(res && res.message ? res.message : 'Gagal mengambil data WO.');
+      }
+
+      const data = Array.isArray(res.data) ? res.data : [];
+
+      if (data.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        let html = '';
+
+        data.forEach((row, i) => {
+          const target = Number(row.targetBox) || 0;
+          const actual = Number(row.actualBox) || 0;
+          let progress = target > 0 ? (actual / target) * 100 : 0;
+
+          let progressColor = '#EF4444';
+          if (progress >= 90) progressColor = '#10B981';
+          else if (progress >= 50) progressColor = '#F59E0B';
+
+          // VARIANCE = ACTUAL - TARGET
+          // Negatif  → produksi di bawah target (merah)
+          // Nol      → tepat mencapai target (hijau)
+          // Positif  → melebihi target (hijau)
+          const variance = actual - target;
+          const varianceColor = variance >= 0 ? '#10B981' : '#EF4444';
+          const varianceDisplay = variance > 0 ? '+' + variance.toLocaleString('id-ID') : variance.toLocaleString('id-ID');
+          const progressFormatted = Number.isInteger(progress) ? progress.toString() : progress.toFixed(2);
+
+          let statusHtml = '';
+          const status = String(row.status || '');
+          if (status === 'RUNNING') {
+            statusHtml = `<span style="background: var(--green-bg); color: var(--green); padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700;">Running</span>`;
+          } else if (status === 'END_SHIFT') {
+            statusHtml = `<span style="background: var(--orange-bg); color: var(--orange-dark); padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700;">End Shift</span>`;
+          } else if (status === 'COMPLETE') {
+            statusHtml = `<span style="background: var(--blue-light); color: var(--blue-bright); padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700;">Completed WO</span>`;
+          } else {
+            statusHtml = `<span style="background: var(--gray-200); color: var(--gray-600); padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700;">Change Model</span>`;
+          }
+
+          const globalIndex = ((page - 1) * 50) + i + 1;
+
+          html += `
+            <tr style="border-bottom: 1px solid var(--gray-100); ${i % 2 === 1 ? 'background: var(--gray-50);' : ''}">
+              <td style="padding: 12px 16px; color: var(--gray-600);">${globalIndex}</td>
+              <td style="padding: 12px 16px; color: var(--navy); font-weight: 700;">${Helpers.escapeHtml(row.woNumber || '-')}</td>
+              <td style="padding: 12px 16px; color: var(--gray-900);">${Helpers.escapeHtml(row.articleName || '-')}</td>
+              <td style="padding: 12px 16px; color: var(--gray-600);">${Helpers.escapeHtml(row.articleNumber || '-')}</td>
+              <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: var(--gray-600);">${target.toLocaleString()}</td>
+              <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: var(--gray-600);">${Number(row.targetULL || 0).toLocaleString()}</td>
+              <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: ${progressColor};">${actual.toLocaleString()}</td>
+              <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: ${progressColor};">${Number(row.totalULL || 0).toLocaleString()}</td>
+              <td style="padding: 12px 16px;">
+                <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 4px; color: ${progressColor};">
+                  <span>${progressFormatted}%</span>
+                </div>
+                <div style="width: 100%; height: 6px; background: var(--gray-200); border-radius: 4px; overflow: hidden;">
+                  <div style="width: ${Math.min(progress, 100)}%; height: 100%; background: ${progressColor}; border-radius: 4px; transition: width 0.3s ease;"></div>
+                </div>
+              </td>
+              <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: ${varianceColor};">${varianceDisplay}</td>
+              <td style="padding: 12px 16px; text-align: center;">${statusHtml}</td>
+            </tr>`;
+        });
+
+        tbody.innerHTML = html;
+      }
+
+      document.getElementById('wph-page-info').innerText = `Page ${page}`;
+      document.getElementById('wph-prev').disabled = page === 1;
+      document.getElementById('wph-next').disabled = data.length < 50;
+
+    } catch (e) {
+      console.warn('loadWOHistory error (attempt ' + (retryCount + 1) + '):', e);
+      if (retryCount < 2) {
+        // Auto-retry up to 3 times with 2s delay
+        tbody.innerHTML = `<tr><td colspan="11" class="text-center text-gray-400" style="padding: 24px;">Memuat Ulang Data... (${retryCount + 1}/3)</td></tr>`;
+        setTimeout(() => loadWOHistory(page, retryCount + 1), 2000);
+      } else {
+        // All retries exhausted — show error with manual retry button
+        tbody.innerHTML = `
+          <tr><td colspan="11" style="padding: 24px; text-align: center;">
+            <div style="color: var(--red, #EF4444); font-weight: 600; margin-bottom: 12px;">Gagal memuat data. Periksa koneksi internet Anda.</div>
+            <button class="btn btn-primary" style="padding: 8px 20px; font-size: 13px;" onclick="loadWOHistory(${page})">🔄 Coba Lagi</button>
+          </td></tr>`;
+      }
+    }
+  }
+</script>
